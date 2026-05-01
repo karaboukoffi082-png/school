@@ -1,0 +1,305 @@
+{% extends 'base.html' %}
+
+{% block title %}Discipline - Smart School ERP{% endblock %}
+{% block page_title %}Discipline{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Discipline</span></li>{% endblock %}
+
+{% block content %}
+<!-- Stats -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Total sanctions</p><p class="text-xl font-bold text-gray-800 mt-1" id="stat-total">--</p></div>
+            <div class="w-10 h-10 bg-gray-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg></div>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Ce mois</p><p class="text-xl font-bold text-orange-700 mt-1" id="stat-month">--</p></div>
+            <div class="w-10 h-10 bg-orange-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4-4-6 6"/></svg></div>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Gravité moyenne</p><p class="text-xl font-bold text-yellow-700 mt-1" id="stat-avg">--</p></div>
+            <div class="w-10 h-10 bg-yellow-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg></div>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Graves (4-5)</p><p class="text-xl font-bold text-red-700 mt-1" id="stat-severe">--</p></div>
+            <div class="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg></div>
+        </div>
+    </div>
+</div>
+
+<!-- Toolbar -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <select id="filter-type" onchange="loadSanctions()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Tous les types</option>
+            </select>
+            <select id="filter-gravite" onchange="loadSanctions()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Toutes les gravités</option>
+                <option value="1">1 - Mineur</option>
+                <option value="2">2 - Léger</option>
+                <option value="3">3 - Modéré</option>
+                <option value="4">4 - Grave</option>
+                <option value="5">5 - Très grave</option>
+            </select>
+            <input type="date" id="filter-date-from" onchange="loadSanctions()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Du">
+            <input type="date" id="filter-date-to" onchange="loadSanctions()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Au">
+        </div>
+        <button onclick="openSanctionModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+            Nouvelle sanction
+        </button>
+    </div>
+</div>
+
+<!-- Sanctions Table -->
+<div id="sanctions-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+<div id="sanctions-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+    <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+    <h3 class="text-base font-semibold text-gray-600 mb-1">Aucune sanction</h3>
+    <p class="text-sm text-gray-400">Aucune sanction disciplinaire enregistrée.</p>
+</div>
+<div id="sanctions-container" class="hidden">
+    <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
+        <table class="w-full">
+            <thead class="bg-gray-50"><tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Élève</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Motif</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Gravité</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Enseignant</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Actions</th>
+            </tr></thead>
+            <tbody id="sanctions-tbody" class="divide-y divide-gray-100"></tbody>
+        </table>
+    </div>
+</div>
+<div id="sanctions-pagination" class="mt-4"></div>
+
+<!-- Add Sanction Modal -->
+<div id="sanction-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Nouvelle sanction</h3>
+            <button onclick="closeSanctionModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="sanction-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="sanction-form" onsubmit="createSanction(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Élève <span class="text-red-500">*</span></label>
+                <select id="new-sanction-eleve" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type <span class="text-red-500">*</span></label>
+                    <select id="new-sanction-type" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Gravité <span class="text-red-500">*</span></label>
+                    <select id="new-sanction-gravite" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="1">1 - Mineur</option>
+                        <option value="2">2 - Léger</option>
+                        <option value="3">3 - Modéré</option>
+                        <option value="4">4 - Grave</option>
+                        <option value="5">5 - Très grave</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Motif <span class="text-red-500">*</span></label>
+                <textarea id="new-sanction-motif" required rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Motif de la sanction..."></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Date <span class="text-red-500">*</span></label>
+                    <input type="date" id="new-sanction-date" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Enseignant</label>
+                    <select id="new-sanction-enseignant" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Description détaillée</label>
+                <textarea id="new-sanction-desc" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Détails supplémentaires..."></textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeSanctionModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="sanction-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const gravityColors = {
+    1: { bg: 'bg-green-500', text: 'text-green-700', badge: 'bg-green-100 text-green-700', label: 'Mineur' },
+    2: { bg: 'bg-blue-500', text: 'text-blue-700', badge: 'bg-blue-100 text-blue-700', label: 'Léger' },
+    3: { bg: 'bg-yellow-500', text: 'text-yellow-700', badge: 'bg-yellow-100 text-yellow-700', label: 'Modéré' },
+    4: { bg: 'bg-orange-500', text: 'text-orange-700', badge: 'bg-orange-100 text-orange-700', label: 'Grave' },
+    5: { bg: 'bg-red-500', text: 'text-red-700', badge: 'bg-red-100 text-red-700', label: 'Très grave' },
+};
+
+function renderGravityDots(level) {
+    let dots = '';
+    for (let i = 1; i <= 5; i++) {
+        const active = i <= level;
+        const gc = gravityColors[i];
+        dots += `<span class="inline-block w-2.5 h-2.5 rounded-full ${active ? gc.bg : 'bg-gray-200'}"></span>`;
+    }
+    return dots;
+}
+
+async function loadSanctionTypes() {
+    try {
+        const data = await getAPI('/discipline/types/', 'page_size=20');
+        const sel = document.getElementById('filter-type');
+        const sel2 = document.getElementById('new-sanction-type');
+        const opts = (data.results || []).map(t => {
+            const gravite = t.gravite || 1;
+            return { value: t.id, nom: t.nom_display || t.nom, gravite };
+        });
+        sel.innerHTML = '<option value="">Tous les types</option>' + opts.map(o => `<option value="${o.value}">${escapeHtml(o.nom)} (Gravité ${o.gravite})</option>`).join('');
+        sel2.innerHTML = '<option value="">Choisir</option>' + opts.map(o => `<option value="${o.value}" data-gravite="${o.gravite}">${escapeHtml(o.nom)}</option>`).join('');
+        sel2.addEventListener('change', function() {
+            const opt = this.selectedOptions[0];
+            if (opt && opt.dataset.gravite) {
+                document.getElementById('new-sanction-gravite').value = opt.dataset.gravite;
+            }
+        });
+    } catch {}
+}
+
+async function loadSanctionOptions() {
+    try {
+        const [eleves, enseignants] = await Promise.all([
+            getAPI('/accounts/users/', 'role=eleve&page_size=200'),
+            getAPI('/accounts/users/', 'role=enseignant&page_size=100'),
+        ]);
+        document.getElementById('new-sanction-eleve').innerHTML = '<option value="">Choisir</option>' +
+            (eleves.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)} (${escapeHtml(u.matricule || '')})</option>`).join('');
+        document.getElementById('new-sanction-enseignant').innerHTML = '<option value="">Choisir</option>' +
+            (enseignants.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)}</option>`).join('');
+    } catch {}
+}
+
+async function loadSanctions(page = 1) {
+    document.getElementById('sanctions-loading').classList.remove('hidden');
+    document.getElementById('sanctions-empty').classList.add('hidden');
+    document.getElementById('sanctions-container').classList.add('hidden');
+    const type = document.getElementById('filter-type').value;
+    const gravite = document.getElementById('filter-gravite').value;
+    const dateFrom = document.getElementById('filter-date-from').value;
+    const dateTo = document.getElementById('filter-date-to').value;
+    let params = `page=${page}&page_size=20`;
+    if (type) params += `&type=${type}`;
+    if (gravite) params += `&gravite=${gravite}`;
+    if (dateFrom) params += `&date_after=${dateFrom}`;
+    if (dateTo) params += `&date_before=${dateTo}`;
+    try {
+        const data = await getAPI('/discipline/sanctions/', params);
+        document.getElementById('sanctions-loading').classList.add('hidden');
+        const results = data.results || [];
+        document.getElementById('stat-total').textContent = data.count || 0;
+        const now = new Date();
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+        const thisMonth = results.filter(s => s.date >= monthStart);
+        document.getElementById('stat-month').textContent = thisMonth.length;
+        const avgGrav = results.length > 0 ? (results.reduce((sum, s) => sum + (s.gravite || 0), 0) / results.length).toFixed(1) : '-';
+        document.getElementById('stat-avg').textContent = avgGrav;
+        document.getElementById('stat-severe').textContent = results.filter(s => (s.gravite || 0) >= 4).length;
+        if (results.length === 0) {
+            document.getElementById('sanctions-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('sanctions-container').classList.remove('hidden');
+            document.getElementById('sanctions-tbody').innerHTML = results.map(s => {
+                const gc = gravityColors[s.gravite] || gravityColors[1];
+                return `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700">${getInitials(s.eleve_nom || s.eleve || '')}</div>
+                            <div>
+                                <p class="text-sm font-medium text-gray-800">${escapeHtml(s.eleve_nom || '-')}</p>
+                                <p class="text-xs text-gray-400">${escapeHtml(s.eleve_matricule || '')}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${gc.badge}">${escapeHtml(s.type_nom || s.type || '-')}</span></td>
+                    <td class="px-4 py-3 text-sm text-gray-600 max-w-[200px] truncate" title="${escapeHtml(s.motif || '')}">${escapeHtml(s.motif || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${formatDate(s.date)}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-1.5">
+                            ${renderGravityDots(s.gravite || 1)}
+                            <span class="text-xs ${gc.text} font-medium ml-1">${s.gravite}/5</span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(s.enseignant_nom || '-')}</td>
+                    <td class="px-4 py-3">
+                        <button onclick="deleteSanction(${s.id})" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Supprimer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+        renderPagination('sanctions-pagination', data, 'loadSanctions');
+    } catch {
+        document.getElementById('sanctions-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+function openSanctionModal() {
+    document.getElementById('sanction-modal').classList.remove('hidden');
+    document.getElementById('sanction-modal-error').classList.add('hidden');
+    document.getElementById('new-sanction-date').value = new Date().toISOString().split('T')[0];
+    loadSanctionOptions();
+}
+function closeSanctionModal() { document.getElementById('sanction-modal').classList.add('hidden'); }
+
+async function createSanction(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('sanction-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('sanction-btn');
+    btn.disabled = true;
+    try {
+        const data = {
+            eleve: parseInt(document.getElementById('new-sanction-eleve').value),
+            type: parseInt(document.getElementById('new-sanction-type').value),
+            motif: document.getElementById('new-sanction-motif').value.trim(),
+            gravite: parseInt(document.getElementById('new-sanction-gravite').value),
+            date: document.getElementById('new-sanction-date').value,
+            description: document.getElementById('new-sanction-desc').value.trim() || undefined,
+        };
+        const enseignant = document.getElementById('new-sanction-enseignant').value;
+        if (enseignant) data.enseignant = parseInt(enseignant);
+        await postAPI('/discipline/sanctions/', data);
+        showToast('Sanction enregistrée', 'success');
+        closeSanctionModal();
+        document.getElementById('sanction-form').reset();
+        loadSanctions();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+}
+
+async function deleteSanction(id) {
+    if (!confirm('Supprimer cette sanction ?')) return;
+    try { await deleteAPI(`/discipline/sanctions/${id}/`); showToast('Sanction supprimée', 'success'); loadSanctions(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadSanctionTypes(); loadSanctions(); });
+</script>
+{% endblock %}

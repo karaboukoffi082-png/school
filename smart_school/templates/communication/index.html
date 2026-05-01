@@ -1,0 +1,507 @@
+{% extends 'base.html' %}
+
+{% block title %}Communication - Smart School ERP{% endblock %}
+{% block page_title %}Communication{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Communication</span></li>{% endblock %}
+
+{% block content %}
+<!-- Tabs -->
+<div class="flex items-center gap-1 mb-6 bg-white rounded-xl shadow-sm border border-gray-100 p-1.5">
+    <button onclick="switchComTab('messages')" id="tab-messages" class="com-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors flex items-center justify-center gap-2">
+        Messages <span id="unread-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500 text-white">0</span>
+    </button>
+    <button onclick="switchComTab('notifications')" id="tab-notifications" class="com-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
+        Notifications
+    </button>
+</div>
+
+<!-- Tab: Messages -->
+<div id="panel-messages">
+    <!-- Toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 flex gap-3">
+                <input type="text" id="msg-search" oninput="loadMessages()" placeholder="Rechercher un message..." class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                <select id="msg-filter" onchange="loadMessages()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous</option>
+                    <option value="unread">Non lus</option>
+                    <option value="read">Lus</option>
+                </select>
+            </div>
+            <button onclick="openComposeModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                Rédiger
+            </button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Message List -->
+        <div class="lg:col-span-1">
+            <div id="msg-list-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+            <div id="msg-list-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
+                <p class="text-sm text-gray-400">Aucun message</p>
+            </div>
+            <div id="msg-list-container" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 divide-y divide-gray-100 max-h-[600px] overflow-y-auto"></div>
+        </div>
+
+        <!-- Message Detail -->
+        <div class="lg:col-span-2">
+            <div id="msg-detail-empty" class="bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+                <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <h3 class="text-base font-semibold text-gray-600 mb-1">Sélectionnez un message</h3>
+                <p class="text-sm text-gray-400">Choisissez un message dans la liste pour le lire.</p>
+            </div>
+            <div id="msg-detail-container" class="hidden bg-white rounded-xl shadow-sm border border-gray-100">
+                <div class="px-6 py-4 border-b border-gray-100">
+                    <div class="flex items-center justify-between">
+                        <h3 id="msg-detail-subject" class="text-base font-semibold text-gray-800"></h3>
+                        <span id="msg-detail-date" class="text-xs text-gray-400"></span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1">
+                        <div id="msg-detail-avatar" class="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700"></div>
+                        <span id="msg-detail-from" class="text-sm text-gray-600"></span>
+                        <span class="text-xs text-gray-400">→</span>
+                        <span id="msg-detail-to" class="text-sm text-gray-500"></span>
+                    </div>
+                </div>
+                <div id="msg-detail-body" class="p-6 text-sm text-gray-700 whitespace-pre-wrap max-h-[400px] overflow-y-auto"></div>
+                <!-- Replies -->
+                <div id="msg-replies-container" class="hidden border-t border-gray-100">
+                    <div class="px-6 py-3 border-b border-gray-100 bg-gray-50">
+                        <p class="text-xs font-semibold text-gray-500 uppercase">Réponses</p>
+                    </div>
+                    <div id="msg-replies-list" class="divide-y divide-gray-100 max-h-[200px] overflow-y-auto"></div>
+                    <div class="px-6 py-3 border-t border-gray-100">
+                        <div class="flex gap-2">
+                            <textarea id="reply-input" rows="2" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Écrire une réponse..."></textarea>
+                            <button onclick="sendReply()" class="self-end px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="msg-pagination" class="mt-4"></div>
+</div>
+
+<!-- Tab: Notifications -->
+<div id="panel-notifications" class="hidden">
+    <!-- Toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 flex gap-3">
+                <select id="notif-filter-type" onchange="loadNotifications()" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous les types</option>
+                </select>
+                <select id="notif-filter-lu" onchange="loadNotifications()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous</option>
+                    <option value="unread">Non lues</option>
+                    <option value="read">Lues</option>
+                </select>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="openNotifModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                    Créer
+                </button>
+                <button onclick="markAllNotifRead()" class="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    Tout marquer lu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="notif-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="notif-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Aucune notification</h3>
+        <p class="text-sm text-gray-400">Vous n'avez aucune notification.</p>
+    </div>
+    <div id="notif-container" class="hidden space-y-3"></div>
+    <div id="notif-pagination" class="mt-4"></div>
+</div>
+
+<!-- Compose Modal -->
+<div id="compose-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Nouveau message</h3>
+            <button onclick="closeComposeModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="compose-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="compose-form" onsubmit="sendMessage(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Destinataire <span class="text-red-500">*</span></label>
+                <select id="msg-destinataire" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Sujet <span class="text-red-500">*</span></label>
+                <input type="text" id="msg-sujet" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Sujet du message">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Contenu <span class="text-red-500">*</span></label>
+                <textarea id="msg-contenu" required rows="5" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Écrivez votre message..."></textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeComposeModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="msg-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Envoyer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Create Notification Modal -->
+<div id="notif-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Nouvelle notification</h3>
+            <button onclick="closeNotifModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="notif-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="notif-form" onsubmit="createNotification(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Destinataire <span class="text-red-500">*</span></label>
+                <select id="new-notif-destinataire" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type <span class="text-red-500">*</span></label>
+                    <select id="new-notif-type" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Canal</label>
+                    <select id="new-notif-canal" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="web">Web</option>
+                        <option value="sms">SMS</option>
+                        <option value="email">Email</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Titre <span class="text-red-500">*</span></label>
+                <input type="text" id="new-notif-titre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Titre de la notification">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Message <span class="text-red-500">*</span></label>
+                <textarea id="new-notif-message" required rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Contenu de la notification..."></textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeNotifModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="notif-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Envoyer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let selectedMessageId = null;
+
+const notifIcons = {
+    absence: { icon: '\uD83D\uDEAB', color: 'bg-red-50 border-red-200' },
+    paiement: { icon: '\uD83D\uDCB0', color: 'bg-green-50 border-green-200' },
+    resultat: { icon: '\uD83D\uDCCA', color: 'bg-blue-50 border-blue-200' },
+    information: { icon: '\u2139\uFE0F', color: 'bg-gray-50 border-gray-200' },
+    urgence: { icon: '\uD83D\uDEA8', color: 'bg-red-100 border-red-300' },
+};
+
+function matchNotifIcon(typeNom) {
+    if (!typeNom) return notifIcons.information;
+    const key = typeNom.toLowerCase().replace(/é/g, 'e');
+    for (const [k, v] of Object.entries(notifIcons)) {
+        if (key.includes(k)) return v;
+    }
+    return notifIcons.information;
+}
+
+function switchComTab(tab) {
+    ['messages', 'notifications'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+            btn.className = 'com-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors flex items-center justify-center gap-2';
+        } else {
+            btn.className = 'com-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2';
+        }
+    });
+    if (tab === 'notifications') loadNotifications();
+}
+
+// ── Load notification types for filters/forms ───────
+async function loadNotifTypes() {
+    try {
+        const data = await getAPI('/communication/types-notification/', 'page_size=20');
+        const results = data.results || [];
+        const filterSel = document.getElementById('notif-filter-type');
+        const newSel = document.getElementById('new-notif-type');
+        filterSel.innerHTML = '<option value="">Tous les types</option>' + results.map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+        newSel.innerHTML = '<option value="">Choisir</option>' + results.map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+    } catch {}
+}
+
+// ── Messages ───────────────────────────────────────
+async function loadMessageOptions() {
+    try {
+        const data = await getAPI('/accounts/users/', 'page_size=200');
+        document.getElementById('msg-destinataire').innerHTML = '<option value="">Choisir un destinataire</option>' +
+            (data.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)} (${escapeHtml(u.role || '')})</option>`).join('');
+    } catch {}
+}
+
+async function loadMessages(page = 1) {
+    document.getElementById('msg-list-loading').classList.remove('hidden');
+    document.getElementById('msg-list-empty').classList.add('hidden');
+    document.getElementById('msg-list-container').classList.add('hidden');
+    const search = document.getElementById('msg-search').value;
+    const filter = document.getElementById('msg-filter').value;
+    let params = `page=${page}&page_size=15`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+    if (filter === 'unread') params += '&lu=false';
+    if (filter === 'read') params += '&lu=true';
+    try {
+        const data = await getAPI('/communication/messages/', params);
+        document.getElementById('msg-list-loading').classList.add('hidden');
+        const results = data.results || [];
+        const unreadCount = results.filter(m => !m.lu).length;
+        const badge = document.getElementById('unread-badge');
+        if (unreadCount > 0) {
+            badge.classList.remove('hidden');
+            badge.textContent = unreadCount;
+        } else {
+            badge.classList.add('hidden');
+        }
+        if (results.length === 0) {
+            document.getElementById('msg-list-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('msg-list-container').classList.remove('hidden');
+            document.getElementById('msg-list-container').innerHTML = results.map(m => `
+                <div onclick="viewMessage(${m.id}, ${m.lu})" class="cursor-pointer px-4 py-3 hover:bg-gray-50 transition-colors ${!m.lu ? 'bg-primary-50 border-l-4 border-primary-500' : ''} ${selectedMessageId === m.id ? 'bg-primary-50 ring-1 ring-primary-200' : ''}" id="msg-item-${m.id}">
+                    <div class="flex items-center justify-between mb-1">
+                        <p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(m.expediteur_nom || m.expediteur || '-')}</p>
+                        <span class="text-[10px] text-gray-400 flex-shrink-0 ml-2">${formatDateTime(m.date_envoi)}</span>
+                    </div>
+                    <p class="text-sm text-gray-700 truncate ${!m.lu ? 'font-semibold' : ''}">${escapeHtml(m.sujet)}</p>
+                    <p class="text-xs text-gray-400 truncate mt-0.5">${escapeHtml((m.contenu || '').substring(0, 80))}</p>
+                </div>`).join('');
+        }
+        renderPagination('msg-pagination', data, 'loadMessages');
+    } catch {
+        document.getElementById('msg-list-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+async function viewMessage(id, alreadyRead) {
+    selectedMessageId = id;
+    document.querySelectorAll('[id^="msg-item-"]').forEach(el => {
+        el.classList.remove('bg-primary-50', 'ring-1', 'ring-primary-200');
+    });
+    const el = document.getElementById(`msg-item-${id}`);
+    if (el) { el.classList.add('bg-primary-50', 'ring-1', 'ring-primary-200'); }
+
+    document.getElementById('msg-detail-empty').classList.add('hidden');
+    document.getElementById('msg-detail-container').classList.remove('hidden');
+
+    try {
+        const m = await getAPI(`/communication/messages/${id}/`);
+        document.getElementById('msg-detail-subject').textContent = m.sujet || '-';
+        document.getElementById('msg-detail-date').textContent = formatDateTime(m.date_envoi);
+        document.getElementById('msg-detail-avatar').textContent = getInitials(m.expediteur_nom || '');
+        document.getElementById('msg-detail-from').textContent = m.expediteur_nom || '-';
+        document.getElementById('msg-detail-to').textContent = m.destinataire_nom || '-';
+        document.getElementById('msg-detail-body').textContent = m.contenu || '-';
+
+        if (!m.lu) {
+            try { await patchAPI(`/communication/messages/${id}/`, { lu: true }); } catch {}
+            if (el) { el.classList.remove('bg-primary-50', 'border-l-4', 'border-primary-500'); el.classList.add('hover:bg-gray-50'); }
+        }
+
+        const replies = m.reponses || [];
+        const repliesContainer = document.getElementById('msg-replies-container');
+        if (replies.length > 0) {
+            repliesContainer.classList.remove('hidden');
+            document.getElementById('msg-replies-list').innerHTML = replies.map(r => `
+                <div class="px-6 py-3">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-sm font-medium text-gray-800">${escapeHtml(r.expediteur_nom || '-')}</span>
+                        <span class="text-xs text-gray-400">${formatDateTime(r.date_envoi)}</span>
+                    </div>
+                    <p class="text-sm text-gray-600">${escapeHtml(r.contenu || '-')}</p>
+                </div>`).join('');
+        } else {
+            repliesContainer.classList.add('hidden');
+        }
+    } catch { showToast('Erreur de chargement du message', 'error'); }
+}
+
+function openComposeModal() {
+    document.getElementById('compose-modal').classList.remove('hidden');
+    document.getElementById('compose-error').classList.add('hidden');
+    loadMessageOptions();
+}
+function closeComposeModal() { document.getElementById('compose-modal').classList.add('hidden'); }
+
+async function sendMessage(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('compose-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('msg-btn');
+    btn.disabled = true;
+    btn.textContent = 'Envoi...';
+    try {
+        await postAPI('/communication/messages/', {
+            destinataire: parseInt(document.getElementById('msg-destinataire').value),
+            sujet: document.getElementById('msg-sujet').value.trim(),
+            contenu: document.getElementById('msg-contenu').value.trim(),
+        });
+        showToast('Message envoyé', 'success');
+        closeComposeModal();
+        document.getElementById('compose-form').reset();
+        loadMessages();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; btn.textContent = 'Envoyer'; }
+}
+
+async function sendReply() {
+    if (!selectedMessageId) return;
+    const input = document.getElementById('reply-input');
+    const contenu = input.value.trim();
+    if (!contenu) { showToast('Écrivez une réponse', 'warning'); return; }
+    try {
+        const msg = await getAPI(`/communication/messages/${selectedMessageId}/`);
+        await postAPI('/communication/messages/', {
+            destinataire: msg.expediteur,
+            sujet: 'Re: ' + (msg.sujet || ''),
+            contenu: contenu,
+            parent_reponse: selectedMessageId,
+        });
+        showToast('Réponse envoyée', 'success');
+        input.value = '';
+        viewMessage(selectedMessageId, true);
+    } catch (err) { showToast(err.message, 'error'); }
+}
+
+// ── Notifications ──────────────────────────────────
+async function loadNotifications(page = 1) {
+    document.getElementById('notif-loading').classList.remove('hidden');
+    document.getElementById('notif-empty').classList.add('hidden');
+    document.getElementById('notif-container').classList.add('hidden');
+    const type = document.getElementById('notif-filter-type').value;
+    const lu = document.getElementById('notif-filter-lu').value;
+    let params = `page=${page}&page_size=20`;
+    if (type) params += `&type=${type}`;
+    if (lu === 'unread') params += '&lu=false';
+    if (lu === 'read') params += '&lu=true';
+    try {
+        const data = await getAPI('/communication/notifications/', params);
+        document.getElementById('notif-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('notif-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('notif-container').classList.remove('hidden');
+            document.getElementById('notif-container').innerHTML = results.map(n => {
+                const nc = matchNotifIcon(n.type_nom);
+                return `<div class="bg-white rounded-xl shadow-sm border ${nc.color} ${!n.lu ? 'border-l-4 border-primary-500' : ''} p-4 hover:shadow-md transition-shadow">
+                    <div class="flex items-start gap-3">
+                        <div class="text-2xl flex-shrink-0 mt-0.5">${nc.icon}</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-sm font-semibold text-gray-800 ${!n.lu ? '' : 'font-normal'}">${escapeHtml(n.titre)}</h4>
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    ${!n.lu ? '<span class="w-2 h-2 rounded-full bg-primary-500"></span>' : ''}
+                                    <span class="text-[10px] text-gray-400">${formatDateTime(n.date_envoi)}</span>
+                                </div>
+                            </div>
+                            <p class="text-xs text-gray-600 mt-1 line-clamp-2">${escapeHtml(n.message)}</p>
+                            <div class="flex items-center gap-3 mt-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600">${escapeHtml(n.type_nom || '')}</span>
+                                <span class="text-[10px] text-gray-400">→ ${escapeHtml(n.destinataire_nom || '')}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${n.canal === 'sms' ? 'bg-green-100 text-green-700' : n.canal === 'email' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}">${escapeHtml(n.canal_display || n.canal || 'Web')}</span>
+                            </div>
+                        </div>
+                        ${!n.lu ? `<button onclick="markNotifRead(${n.id})" class="flex-shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-primary-600 hover:bg-primary-50 transition-colors">Marquer lu</button>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        renderPagination('notif-pagination', data, 'loadNotifications');
+    } catch {
+        document.getElementById('notif-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+async function markNotifRead(id) {
+    try {
+        await patchAPI(`/communication/notifications/${id}/`, { lu: true });
+        showToast('Notification marquée comme lue', 'success');
+        loadNotifications();
+    } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function markAllNotifRead() {
+    try {
+        const data = await getAPI('/communication/notifications/', 'page_size=50&lu=false');
+        const unread = data.results || [];
+        await Promise.all(unread.map(n => patchAPI(`/communication/notifications/${n.id}/`, { lu: true })));
+        showToast(`${unread.length} notification(s) marquée(s) comme lue(s)`, 'success');
+        loadNotifications();
+    } catch (err) { showToast(err.message, 'error'); }
+}
+
+function openNotifModal() {
+    document.getElementById('notif-modal').classList.remove('hidden');
+    document.getElementById('notif-modal-error').classList.add('hidden');
+    loadNotifFormOptions();
+}
+function closeNotifModal() { document.getElementById('notif-modal').classList.add('hidden'); }
+
+async function loadNotifFormOptions() {
+    try {
+        const [users, types] = await Promise.all([
+            getAPI('/accounts/users/', 'page_size=200'),
+            getAPI('/communication/types-notification/', 'page_size=20'),
+        ]);
+        document.getElementById('new-notif-destinataire').innerHTML = '<option value="">Choisir</option>' +
+            (users.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)} (${escapeHtml(u.role || '')})</option>`).join('');
+        const newSel = document.getElementById('new-notif-type');
+        newSel.innerHTML = '<option value="">Choisir</option>' +
+            (types.results || []).map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+    } catch {}
+}
+
+async function createNotification(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('notif-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('notif-btn');
+    btn.disabled = true;
+    try {
+        await postAPI('/communication/notifications/', {
+            destinataire: parseInt(document.getElementById('new-notif-destinataire').value),
+            type: parseInt(document.getElementById('new-notif-type').value),
+            titre: document.getElementById('new-notif-titre').value.trim(),
+            message: document.getElementById('new-notif-message').value.trim(),
+            canal: document.getElementById('new-notif-canal').value,
+        });
+        showToast('Notification envoyée', 'success');
+        closeNotifModal();
+        document.getElementById('notif-form').reset();
+        loadNotifications();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadNotifTypes(); loadMessages(); });
+</script>
+{% endblock %}

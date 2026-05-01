@@ -1,0 +1,357 @@
+{% extends 'base.html' %}
+
+{% block title %}Notes & Évaluations - Smart School ERP{% endblock %}
+{% block page_title %}Notes & Évaluations{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Notes & Évaluations</span></li>{% endblock %}
+
+{% block content %}
+<!-- Tabs -->
+<div class="flex items-center gap-1 mb-6 bg-white rounded-xl shadow-sm border border-gray-100 p-1.5">
+    <button onclick="switchTab('evaluations')" id="tab-evaluations" class="grade-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors">
+        Évaluations
+    </button>
+    <button onclick="switchTab('notes')" id="tab-notes" class="grade-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+        Saisie des notes
+    </button>
+</div>
+
+<!-- Tab: Evaluations -->
+<div id="panel-evaluations">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Create Evaluation Form -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <h3 class="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                <svg class="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                Créer une évaluation
+            </h3>
+            <div id="eval-error" class="hidden mb-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+            <form id="eval-form" onsubmit="createEvaluation(event)" class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Titre <span class="text-red-500">*</span></label>
+                    <input type="text" id="ev-titre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Ex: Devoir 1">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Matière <span class="text-red-500">*</span></label>
+                        <select id="ev-matiere" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Classe <span class="text-red-500">*</span></label>
+                        <select id="ev-classe" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                        <select id="ev-type" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Trimestre</label>
+                        <select id="ev-trimestre" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                            <option value="1">1er Trimestre</option><option value="2">2ème Trimestre</option><option value="3">3ème Trimestre</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                        <input type="date" id="ev-date" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Barème</label>
+                        <input type="number" id="ev-bareme" value="20" min="1" step="0.5" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                    </div>
+                </div>
+                <button type="submit" id="ev-btn" class="w-full py-2.5 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 transition-colors text-sm flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                    Créer
+                </button>
+            </form>
+        </div>
+
+        <!-- Evaluations List -->
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                    <h3 class="text-base font-semibold text-gray-800">Évaluations récentes</h3>
+                    <span class="text-xs text-gray-400" id="eval-count">-</span>
+                </div>
+                <div id="eval-loading" class="p-8 text-center"><div class="spinner mx-auto"></div></div>
+                <div id="eval-empty" class="hidden p-8 text-center">
+                    <svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    <p class="text-sm text-gray-400">Aucune évaluation créée</p>
+                </div>
+                <div id="eval-container" class="hidden divide-y divide-gray-100 max-h-[500px] overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab: Notes -->
+<div id="panel-notes" class="hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <select id="note-eval-select" onchange="loadNotesForEval()" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Sélectionner une évaluation</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="notes-placeholder" class="bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Saisie des notes</h3>
+        <p class="text-sm text-gray-400">Sélectionnez une évaluation pour saisir les notes des élèves.</p>
+    </div>
+
+    <div id="notes-section" class="hidden">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-base font-semibold text-gray-800">Notes — <span id="notes-eval-title" class="text-primary-600">-</span></h3>
+                <span class="text-xs text-gray-400" id="notes-count-label">0/0 note(s)</span>
+            </div>
+            <div id="notes-list" class="divide-y divide-gray-100 max-h-[500px] overflow-y-auto"></div>
+            <div class="px-6 py-4 border-t border-gray-100 flex items-center justify-between">
+                <p class="text-xs text-gray-400">Saisir la note et appuyer sur Entrée</p>
+                <button onclick="saveAllNotes()" id="btn-save-notes" class="px-5 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    Enregistrer les notes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let allEvaluations = [];
+let currentEvalId = null;
+let noteData = {};
+let existingNotes = {};
+
+function switchTab(tab) {
+    ['evaluations', 'notes'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+            btn.className = 'grade-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors';
+        } else {
+            btn.className = 'grade-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors';
+        }
+    });
+    if (tab === 'notes') populateEvalSelect();
+}
+
+async function loadOptions() {
+    try {
+        const [matieres, classes, types] = await Promise.all([
+            getAPI('/subjects/matieres/', 'page_size=100'),
+            getAPI('/classes/classes/', 'page_size=100'),
+            getAPI('/grades/types-evaluation/', 'page_size=100')
+        ]);
+        document.getElementById('ev-matiere').innerHTML += (matieres.results || []).map(m => `<option value="${m.id}">${escapeHtml(m.nom)}</option>`).join('');
+        document.getElementById('ev-classe').innerHTML += (classes.results || []).map(c => `<option value="${c.id}">${escapeHtml(c.nom)}</option>`).join('');
+        document.getElementById('ev-type').innerHTML += (types.results || []).map(t => `<option value="${t.id}">${escapeHtml(t.nom)}</option>`).join('');
+    } catch (e) { console.error('loadOptions error:', e); }
+}
+
+function populateEvalSelect() {
+    const sel = document.getElementById('note-eval-select');
+    sel.innerHTML = '<option value="">Sélectionner une évaluation</option>' + allEvaluations.map(ev =>
+        `<option value="${ev.id}">${escapeHtml(ev.titre)} — ${escapeHtml(ev.matiere_nom || '')} — ${escapeHtml(ev.classe_nom || '')} — /${ev.bareme || 20}</option>`
+    ).join('');
+}
+
+async function createEvaluation(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('eval-error');
+    errEl.classList.add('hidden');
+    const data = {
+        titre: document.getElementById('ev-titre').value.trim(),
+        matiere: parseInt(document.getElementById('ev-matiere').value),
+        classe: parseInt(document.getElementById('ev-classe').value),
+        enseignant: getUser().id,
+        type: document.getElementById('ev-type').value ? parseInt(document.getElementById('ev-type').value) : null,
+        trimestre: parseInt(document.getElementById('ev-trimestre').value),
+        date: document.getElementById('ev-date').value || null,
+        bareme: parseFloat(document.getElementById('ev-bareme').value) || 20,
+        annee_scolaire: '2025-2026',
+    };
+    const btn = document.getElementById('ev-btn');
+    btn.disabled = true;
+    btn.textContent = 'Création...';
+    try {
+        const ev = await postAPI('/grades/evaluations/', data);
+        showToast('Évaluation créée avec succès', 'success');
+        loadEvaluations();
+        document.getElementById('ev-titre').value = '';
+        document.getElementById('ev-date').value = '';
+    } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+    } finally { btn.disabled = false; btn.textContent = 'Créer'; }
+}
+
+async function loadEvaluations() {
+    document.getElementById('eval-loading').classList.remove('hidden');
+    document.getElementById('eval-container').classList.add('hidden');
+    document.getElementById('eval-empty').classList.add('hidden');
+    try {
+        const data = await getAPI('/grades/evaluations/', 'page_size=50&ordering=-created_at');
+        document.getElementById('eval-loading').classList.add('hidden');
+        allEvaluations = data.results || [];
+        document.getElementById('eval-count').textContent = allEvaluations.length + ' évaluation(s)';
+        if (allEvaluations.length === 0) {
+            document.getElementById('eval-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('eval-container').classList.remove('hidden');
+            document.getElementById('eval-container').innerHTML = allEvaluations.map(ev => {
+                const notesCount = ev.notes_count || 0;
+                return `<div class="flex items-center justify-between px-6 py-3 hover:bg-gray-50 cursor-pointer transition-colors" onclick="selectEvaluation(${ev.id})">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-primary-100 flex items-center justify-center text-primary-600 text-xs font-bold flex-shrink-0">T${ev.trimestre || 1}</div>
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(ev.titre)}</p>
+                            <p class="text-xs text-gray-500 truncate">${escapeHtml(ev.matiere_nom || '')} — ${escapeHtml(ev.classe_nom || '')} — ${formatDate(ev.date)}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0 ml-3">
+                        <span class="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600">${notesCount} notes</span>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-primary-100 text-primary-700">/${ev.bareme || 20}</span>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+    } catch (e) {
+        document.getElementById('eval-loading').classList.add('hidden');
+    }
+}
+
+function selectEvaluation(id) {
+    currentEvalId = id;
+    document.getElementById('note-eval-select').value = id;
+    switchTab('notes');
+    loadNotesForEval();
+}
+
+async function loadNotesForEval() {
+    const evalId = document.getElementById('note-eval-select').value;
+    if (!evalId) {
+        document.getElementById('notes-placeholder').classList.remove('hidden');
+        document.getElementById('notes-section').classList.add('hidden');
+        return;
+    }
+
+    document.getElementById('notes-placeholder').classList.add('hidden');
+    document.getElementById('notes-section').classList.remove('hidden');
+    currentEvalId = parseInt(evalId);
+
+    const ev = allEvaluations.find(e => e.id === currentEvalId);
+    if (ev) document.getElementById('notes-eval-title').textContent = ev.titre + ' /' + (ev.bareme || 20);
+
+    const container = document.getElementById('notes-list');
+    container.innerHTML = '<div class="p-8 text-center"><div class="spinner mx-auto"></div></div>';
+
+    try {
+        // Load existing notes for this evaluation
+        const notesData = await getAPI('/grades/notes/', `evaluation=${currentEvalId}&page_size=100`);
+        existingNotes = {};
+        (notesData.results || []).forEach(n => {
+            existingNotes[n.eleve] = { id: n.id, valeur: n.valeur, appreciation: n.appreciation || '' };
+        });
+
+        // Load students in the class
+        const classeId = ev ? ev.classe : null;
+        if (!classeId) {
+            container.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">Classe non trouvée</p>';
+            return;
+        }
+
+        const insData = await getAPI('/classes/inscriptions/', `classe=${classeId}&statut=actif&page_size=100`);
+        noteData = {};
+        const bareme = parseFloat(ev?.bareme || 20);
+
+        if (insData.results && insData.results.length > 0) {
+            updateNoteCount(0, insData.results.length);
+            container.innerHTML = insData.results.map(ins => {
+                const name = ins.eleve_name || ins.eleve || '-';
+                const eid = ins.eleve_id || ins.eleve;
+                const existing = existingNotes[eid];
+                const initVal = existing ? existing.valeur : '';
+                noteData[eid] = { id: existing?.id || null, valeur: initVal, appreciation: existing?.appreciation || '' };
+
+                return `<div class="flex items-center gap-3 px-6 py-3 hover:bg-gray-50 transition-colors">
+                    <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700 flex-shrink-0">${getInitials(name)}</div>
+                    <span class="flex-1 text-sm font-medium text-gray-800 truncate">${escapeHtml(name)}</span>
+                    <input type="number" min="0" max="${bareme}" step="0.25" data-eid="${eid}" value="${initVal}" class="w-20 px-2 py-1.5 border border-gray-300 rounded-lg text-sm text-center focus:ring-2 focus:ring-primary-500 outline-none" placeholder="/${bareme}" oninput="updateNoteEntry(${eid}, 'valeur', this.value)">
+                    <input type="text" data-eid="${eid}" value="${escapeHtml(existing?.appreciation || '')}" placeholder="Appréciation..." class="w-28 px-2 py-1.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-primary-500 outline-none" oninput="updateNoteEntry(${eid}, 'appreciation', this.value)">
+                </div>`;
+            }).join('');
+        } else {
+            container.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">Aucun élève dans cette classe</p>';
+        }
+    } catch (e) {
+        container.innerHTML = '<p class="text-sm text-red-500 text-center py-4">Erreur de chargement</p>';
+    }
+}
+
+function updateNoteEntry(eid, field, value) {
+    if (noteData[eid]) {
+        noteData[eid][field] = value;
+        const filled = Object.values(noteData).filter(n => n.valeur !== '' && n.valeur !== undefined && n.valeur !== null).length;
+        updateNoteCount(filled, Object.keys(noteData).length);
+    }
+}
+
+function updateNoteCount(filled, total) {
+    document.getElementById('notes-count-label').textContent = `${filled}/${total} note(s)`;
+}
+
+async function saveAllNotes() {
+    if (!currentEvalId) { showToast("Sélectionnez d'abord une évaluation", 'warning'); return; }
+    const entries = Object.entries(noteData).filter(([_, n]) => n.valeur !== '' && n.valeur !== undefined && n.valeur !== null);
+    if (entries.length === 0) { showToast('Aucune note saisie', 'warning'); return; }
+
+    const btn = document.getElementById('btn-save-notes');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px;"></div> Enregistrement...';
+
+    let created = 0, updated = 0, errors = 0;
+    try {
+        for (const [eid, note] of entries) {
+            const payload = {
+                evaluation: currentEvalId,
+                eleve: parseInt(eid),
+                valeur: parseFloat(note.valeur),
+                appreciation: note.appreciation || ''
+            };
+            try {
+                if (note.id) {
+                    await putAPI(`/grades/notes/${note.id}/`, payload);
+                    updated++;
+                } else {
+                    await postAPI('/grades/notes/', payload);
+                    created++;
+                }
+            } catch (err) {
+                errors++;
+            }
+        }
+        if (errors === 0) {
+            showToast(`${created} note(s) créée(s), ${updated} mise(s) à jour avec succès`, 'success');
+        } else {
+            showToast(`${created + updated} réussi(s), ${errors} erreur(s)`, 'warning');
+        }
+        loadEvaluations();
+        loadNotesForEval();
+    } catch (err) {
+        showToast('Erreur: ' + err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Enregistrer les notes';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadOptions(); loadEvaluations(); });
+</script>
+{% endblock %}

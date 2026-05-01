@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+
+{% block title %}Rapport de Notes - Smart School ERP{% endblock %}
+{% block page_title %}Rapport de Notes{% endblock %}
+{% block breadcrumb %}<li>/ <a href="/grades/" class="hover:text-primary-600">Notes</a> / <span class="text-gray-700">Rapports</span></li>{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <select id="filter-classe" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+            <option value="">Toutes les classes</option>
+        </select>
+        <select id="filter-matiere" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+            <option value="">Toutes les matières</option>
+        </select>
+        <select id="filter-trimestre" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+            <option value="">Tous les trimestres</option>
+            <option value="1">1er Trimestre</option>
+            <option value="2">2ème Trimestre</option>
+            <option value="3">3ème Trimestre</option>
+        </select>
+        <button onclick="loadReport(1)" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+            <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            Voir le rapport
+        </button>
+    </div>
+</div>
+
+<!-- Summary -->
+<div class="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+        <p class="text-2xl font-bold text-primary-700" id="avg-class">--</p>
+        <p class="text-xs text-gray-500 mt-1">Moy. classe</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+        <p class="text-2xl font-bold text-green-700" id="avg-highest">--</p>
+        <p class="text-xs text-gray-500 mt-1">Meilleure note</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+        <p class="text-2xl font-bold text-red-700" id="avg-lowest">--</p>
+        <p class="text-xs text-gray-500 mt-1">Note la plus basse</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+        <p class="text-2xl font-bold text-green-600" id="pass-rate">--%</p>
+        <p class="text-xs text-gray-500 mt-1">Taux réussite (≥10)</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+        <p class="text-2xl font-bold text-gray-700" id="total-notes">--</p>
+        <p class="text-xs text-gray-500 mt-1">Total notes</p>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div id="loading" class="p-12 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="table-container" class="hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Élève</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Évaluation</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Matière</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Note</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Barème</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">%</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Appréciation</th>
+                </tr></thead>
+                <tbody id="tbody" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div id="pagination" class="mt-4"></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function loadOptions() {
+    try {
+        const [classes, matieres] = await Promise.all([
+            getAPI('/classes/classes/', 'page_size=100'),
+            getAPI('/subjects/matieres/', 'page_size=100')
+        ]);
+        document.getElementById('filter-classe').innerHTML += (classes.results || []).map(c => `<option value="${c.id}">${escapeHtml(c.nom)}</option>`).join('');
+        document.getElementById('filter-matiere').innerHTML += (matieres.results || []).map(m => `<option value="${m.id}">${escapeHtml(m.nom)}</option>`).join('');
+    } catch (e) { console.error('loadOptions error:', e); }
+}
+
+async function loadReport(page = 1) {
+    const classe = document.getElementById('filter-classe').value;
+    const matiere = document.getElementById('filter-matiere').value;
+    const trim = document.getElementById('filter-trimestre').value;
+
+    let params = `page=${page}&page_size=50`;
+    if (classe) params += `&evaluation__classe=${classe}`;
+    if (matiere) params += `&evaluation__matiere=${matiere}`;
+    if (trim) params += `&evaluation__trimestre=${trim}`;
+
+    document.getElementById('loading').classList.remove('hidden');
+    document.getElementById('table-container').classList.add('hidden');
+
+    try {
+        const data = await getAPI('/grades/notes/', params);
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('table-container').classList.remove('hidden');
+
+        const results = data.results || [];
+        const notes = results.map(n => parseFloat(n.valeur || 0)).filter(v => v > 0);
+
+        const avg = notes.length ? (notes.reduce((a, b) => a + b, 0) / notes.length).toFixed(2) : '--';
+        const maxNote = notes.length ? Math.max(...notes).toFixed(2) : '--';
+        const minNote = notes.length ? Math.min(...notes).toFixed(2) : '--';
+        const passCount = notes.filter(n => n >= 10).length;
+        const passRate = notes.length > 0 ? ((passCount / notes.length) * 100).toFixed(1) : '--';
+
+        document.getElementById('avg-class').textContent = avg;
+        document.getElementById('avg-highest').textContent = maxNote;
+        document.getElementById('avg-lowest').textContent = minNote;
+        document.getElementById('pass-rate').textContent = passRate + '%';
+        document.getElementById('total-notes').textContent = results.length;
+
+        document.getElementById('tbody').innerHTML = results.length === 0
+            ? '<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-gray-400">Aucune note trouvée</td></tr>'
+            : results.map(n => {
+                const val = parseFloat(n.valeur || 0);
+                const bareme = parseFloat(n.evaluation_bareme || n.bareme || 20);
+                const pct = bareme > 0 ? ((val / bareme) * 100).toFixed(1) : '--';
+                const noteColor = val >= 14 ? 'bg-green-100 text-green-700' : val >= 10 ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700';
+                return `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 text-sm text-gray-800 font-medium">${escapeHtml(n.eleve_nom || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(n.evaluation_titre || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(n.matiere_nom || '-')}</td>
+                    <td class="px-4 py-3 text-center"><span class="inline-block px-2.5 py-0.5 rounded-lg text-sm font-bold ${noteColor}">${n.valeur}/${bareme}</span></td>
+                    <td class="px-4 py-3 text-center text-sm text-gray-500">${bareme}</td>
+                    <td class="px-4 py-3 text-center text-sm text-gray-500">${pct}%</td>
+                    <td class="px-4 py-3 text-sm text-gray-500 max-w-[150px] truncate">${escapeHtml(n.appreciation || '-')}</td>
+                </tr>`;
+            }).join('');
+
+        renderPagination('pagination', data, 'loadReport');
+    } catch (e) {
+        document.getElementById('loading').classList.add('hidden');
+        showToast('Erreur de chargement du rapport', 'error');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadOptions(); loadReport(); });
+</script>
+{% endblock %}

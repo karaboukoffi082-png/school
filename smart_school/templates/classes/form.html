@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if class_id %}Modifier{% else %}Nouvelle{% endif %} Classe - Smart School ERP{% endblock %}
+{% block page_title %}{% if class_id %}Modifier la classe{% else %}Nouvelle classe{% endif %}{% endblock %}
+{% block breadcrumb %}<li>/ <a href="/classes/" class="hover:text-primary-600">Classes</a> / <span class="text-gray-700">{% if class_id %}Modifier{% else %}Nouvelle{% endif %}</span></li>{% endblock %}
+
+{% block content %}
+<a href="/classes/" class="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary-600 mb-4 transition-colors">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    Retour à la liste
+</a>
+
+<div class="max-w-2xl mx-auto">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 sm:p-8">
+        <!-- Error Display -->
+        <div id="form-error" class="hidden mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <div class="flex items-start gap-2">
+                <svg class="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <div>
+                    <p class="text-sm font-semibold text-red-700">Erreur de validation</p>
+                    <ul id="form-error-list" class="mt-1 text-sm text-red-600 list-disc list-inside"></ul>
+                </div>
+            </div>
+        </div>
+
+        <form id="class-form" onsubmit="handleSave(event)">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Nom de la classe <span class="text-red-500">*</span></label>
+                    <input type="text" id="f-nom" required placeholder="Ex: 6ème A"
+                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Année scolaire <span class="text-red-500">*</span></label>
+                    <input type="text" id="f-annee" required placeholder="2025-2026"
+                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Niveau <span class="text-red-500">*</span></label>
+                    <select id="f-niveau" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white">
+                        <option value="">Chargement...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Série</label>
+                    <select id="f-serie" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white">
+                        <option value="">Chargement...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Capacité</label>
+                    <input type="number" id="f-capacite" value="40" min="1"
+                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Salle</label>
+                    <input type="text" id="f-salle" placeholder="Salle 101"
+                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none">
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-3 mt-8 pt-6 border-t border-gray-200">
+                <button type="submit" id="save-btn" class="px-6 py-2.5 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    Enregistrer
+                </button>
+                <a href="/classes/" class="px-6 py-2.5 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors text-sm">Annuler</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const classId = {{ class_id|default:"null" }};
+const isEdit = classId !== null;
+
+// ── Show Field Errors ────────────────────────────────────────────────
+function showFieldErrors(errors) {
+    const errEl = document.getElementById('form-error');
+    const listEl = document.getElementById('form-error-list');
+    listEl.innerHTML = '';
+    if (typeof errors === 'string') {
+        listEl.innerHTML = `<li>${escapeHtml(errors)}</li>`;
+    } else if (errors && typeof errors === 'object') {
+        for (const [field, msgs] of Object.entries(errors)) {
+            const label = field.replace(/_/g, ' ');
+            const message = Array.isArray(msgs) ? msgs.join(', ') : msgs;
+            listEl.innerHTML += `<li><strong>${escapeHtml(label)}</strong>: ${escapeHtml(message)}</li>`;
+        }
+    }
+    errEl.classList.remove('hidden');
+    errEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function hideFieldErrors() {
+    document.getElementById('form-error').classList.add('hidden');
+}
+
+// ── Load Niveaux and Series Dropdowns ────────────────────────────────
+async function loadOptions() {
+    try {
+        const [niveaux, series] = await Promise.all([
+            getAPI('/classes/niveaux/', 'page_size=100'),
+            getAPI('/classes/series/', 'page_size=100')
+        ]);
+
+        const nSel = document.getElementById('f-niveau');
+        nSel.innerHTML = '<option value="">Sélectionner un niveau</option>' +
+            (niveaux.results || []).map(n => `<option value="${n.id}">${escapeHtml(n.nom)}</option>`).join('');
+
+        const sSel = document.getElementById('f-serie');
+        sSel.innerHTML = '<option value="">Aucune série</option>' +
+            (series.results || []).map(s => `<option value="${s.id}">${escapeHtml(s.nom)}</option>`).join('');
+
+        // If editing, set the values now that options are loaded
+        if (isEdit) {
+            await loadClass();
+        }
+    } catch (e) {
+        showToast('Erreur de chargement des options', 'error');
+        document.getElementById('f-niveau').innerHTML = '<option value="">Erreur</option>';
+        document.getElementById('f-serie').innerHTML = '<option value="">Erreur</option>';
+    }
+}
+
+// ── Load Class Data (Edit Mode) ──────────────────────────────────────
+async function loadClass() {
+    try {
+        const c = await getAPI(`/classes/classes/${classId}/`);
+        document.getElementById('f-nom').value = c.nom || '';
+        document.getElementById('f-annee').value = c.annee_scolaire || '';
+        document.getElementById('f-capacite').value = c.capacite || 40;
+        document.getElementById('f-salle').value = c.salle || '';
+
+        // Set select values (now that options are loaded)
+        if (c.niveau) {
+            const niveauVal = typeof c.niveau === 'object' ? c.niveau.id : c.niveau;
+            document.getElementById('f-niveau').value = niveauVal;
+        }
+        if (c.serie) {
+            const serieVal = typeof c.serie === 'object' ? c.serie.id : c.serie;
+            document.getElementById('f-serie').value = serieVal;
+        }
+    } catch (e) {
+        showToast('Erreur de chargement de la classe', 'error');
+    }
+}
+
+// ── Save Class ───────────────────────────────────────────────────────
+async function handleSave(e) {
+    e.preventDefault();
+    hideFieldErrors();
+
+    const btn = document.getElementById('save-btn');
+
+    const data = {
+        nom: document.getElementById('f-nom').value.trim(),
+        annee_scolaire: document.getElementById('f-annee').value.trim(),
+        niveau: document.getElementById('f-niveau').value,
+        serie: document.getElementById('f-serie').value || null,
+        capacite: parseInt(document.getElementById('f-capacite').value) || 40,
+        salle: document.getElementById('f-salle').value.trim() || null,
+    };
+
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px;border-top-color:white"></div> Enregistrement...';
+
+    try {
+        if (isEdit) {
+            await putAPI(`/classes/classes/${classId}/`, data);
+            showToast('Classe modifiée avec succès', 'success');
+        } else {
+            await postAPI('/classes/classes/', data);
+            showToast('Classe créée avec succès', 'success');
+            setTimeout(() => window.location.href = '/classes/', 800);
+        }
+    } catch (err) {
+        showFieldErrors(err.message || 'Une erreur est survenue');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Enregistrer';
+    }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', loadOptions);
+</script>
+{% endblock %}

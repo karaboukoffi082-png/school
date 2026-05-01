@@ -1,0 +1,253 @@
+{% extends 'base.html' %}
+
+{% block title %}Présences - Smart School ERP{% endblock %}
+{% block page_title %}Gestion des Présences{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Présences</span></li>{% endblock %}
+
+{% block content %}
+<!-- Controls -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <select id="filter-classe" onchange="loadStudents()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Sélectionner une classe</option>
+            </select>
+            <input type="date" id="filter-date" onchange="updateDateLabel()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+        </div>
+    </div>
+</div>
+
+<!-- Mark Attendance Section -->
+<div id="mark-section" class="hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-800">Appel — <span id="mark-class-name" class="text-primary-600">-</span></h3>
+            <span class="text-sm text-gray-500" id="mark-date-label">-</span>
+        </div>
+        <div id="students-list" class="divide-y divide-gray-100 max-h-[500px] overflow-y-auto"></div>
+        <div class="px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-4">
+                <p class="text-sm text-gray-500">
+                    <span id="count-present" class="font-semibold text-green-600">0</span> Présents /
+                    <span id="count-absent" class="font-semibold text-red-600">0</span> Absents /
+                    <span id="count-retard" class="font-semibold text-yellow-600">0</span> Retards
+                </p>
+                <button onclick="markAll('present')" class="text-xs px-2.5 py-1 rounded-md bg-green-100 text-green-700 hover:bg-green-200 font-medium transition-colors">Tous P</button>
+                <button onclick="markAll('absent')" class="text-xs px-2.5 py-1 rounded-md bg-red-100 text-red-700 hover:bg-red-200 font-medium transition-colors">Tous A</button>
+            </div>
+            <button onclick="saveAttendance()" id="btn-save" class="px-5 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors text-sm flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                Enregistrer l'appel
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Records -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-6">
+    <div class="px-6 py-4 border-b border-gray-100">
+        <h3 class="text-base font-semibold text-gray-800">Derniers appels enregistrés</h3>
+    </div>
+    <div id="records-loading" class="p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="records-empty" class="hidden p-8 text-center">
+        <svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <p class="text-sm text-gray-400">Aucun appel enregistré</p>
+    </div>
+    <div id="records-container" class="hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Classe</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Élève</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Statut</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Motif</th>
+                </tr></thead>
+                <tbody id="records-tbody" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div id="records-pagination" class="mt-4"></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Initialize date
+document.getElementById('filter-date').value = new Date().toISOString().split('T')[0];
+updateDateLabel();
+
+let attendanceData = {}; // { eleveId: { statut, motif } }
+
+function updateDateLabel() {
+    const dateVal = document.getElementById('filter-date').value;
+    if (dateVal) {
+        document.getElementById('mark-date-label').textContent = 'Le ' + new Date(dateVal).toLocaleDateString('fr-FR');
+    }
+}
+
+async function loadClasses() {
+    try {
+        const data = await getAPI('/classes/classes/', 'page_size=100');
+        const sel = document.getElementById('filter-classe');
+        sel.innerHTML = '<option value="">Sélectionner une classe</option>' + (data.results || []).map(c => `<option value="${c.id}">${escapeHtml(c.nom)}${c.niveau ? ' (' + escapeHtml(c.niveau) + ')' : ''}</option>`).join('');
+    } catch (e) { console.error('loadClasses error:', e); }
+}
+
+async function loadStudents() {
+    const classeId = document.getElementById('filter-classe').value;
+    if (!classeId) {
+        document.getElementById('mark-section').classList.add('hidden');
+        return;
+    }
+    document.getElementById('mark-section').classList.remove('hidden');
+    const container = document.getElementById('students-list');
+    container.innerHTML = '<div class="p-8 text-center"><div class="spinner mx-auto"></div></div>';
+
+    try {
+        const data = await getAPI('/classes/inscriptions/', `classe=${classeId}&statut=actif&page_size=100`);
+        const className = document.getElementById('filter-classe').selectedOptions[0]?.textContent || '-';
+        document.getElementById('mark-class-name').textContent = className;
+
+        if (data.results && data.results.length > 0) {
+            attendanceData = {};
+            container.innerHTML = data.results.map(ins => {
+                const name = ins.eleve_name || ins.eleve || '-';
+                const eid = ins.eleve_id || ins.eleve;
+                attendanceData[eid] = { statut: 'present', motif: '' };
+                return `<div class="flex items-center justify-between px-6 py-3 hover:bg-gray-50 transition-colors" id="row-${eid}">
+                    <div class="flex items-center gap-3 flex-1 min-w-0">
+                        <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700 flex-shrink-0">${getInitials(name)}</div>
+                        <span class="text-sm font-medium text-gray-800 truncate">${escapeHtml(name)}</span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="att-${eid}" value="present" checked onchange="setStatus(${eid},'present')" class="accent-green-600 w-3.5 h-3.5">
+                            <span class="text-xs font-medium text-green-700">P</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="att-${eid}" value="absent" onchange="setStatus(${eid},'absent')" class="accent-red-600 w-3.5 h-3.5">
+                            <span class="text-xs font-medium text-red-700">A</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="att-${eid}" value="retard" onchange="setStatus(${eid},'retard')" class="accent-yellow-600 w-3.5 h-3.5">
+                            <span class="text-xs font-medium text-yellow-700">R</span>
+                        </label>
+                        <textarea data-eid="${eid}" placeholder="Motif..." rows="1" class="w-28 px-2 py-1 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none resize-none hidden" id="motif-${eid}" oninput="attendanceData[${eid}].motif=this.value"></textarea>
+                    </div>
+                </div>`;
+            }).join('');
+            updateCounts();
+        } else {
+            container.innerHTML = '<p class="text-sm text-gray-400 text-center py-8">Aucun élève actif dans cette classe</p>';
+        }
+    } catch (e) {
+        container.innerHTML = '<p class="text-sm text-red-500 text-center py-8">Erreur de chargement des élèves</p>';
+    }
+}
+
+function setStatus(eid, status) {
+    attendanceData[eid] = { statut: status, motif: attendanceData[eid]?.motif || '' };
+    const motifEl = document.getElementById(`motif-${eid}`);
+    if (motifEl) {
+        motifEl.classList.toggle('hidden', status === 'present');
+    }
+    updateCounts();
+}
+
+function markAll(status) {
+    Object.keys(attendanceData).forEach(eid => {
+        const eidNum = parseInt(eid);
+        attendanceData[eid].statut = status;
+        // Update radio
+        const radio = document.querySelector(`input[name="att-${eidNum}"][value="${status}"]`);
+        if (radio) radio.checked = true;
+        // Toggle motif
+        const motifEl = document.getElementById(`motif-${eidNum}`);
+        if (motifEl) motifEl.classList.toggle('hidden', status === 'present');
+    });
+    updateCounts();
+}
+
+function updateCounts() {
+    let p = 0, a = 0, r = 0;
+    Object.values(attendanceData).forEach(d => {
+        if (d.statut === 'present') p++;
+        else if (d.statut === 'absent') a++;
+        else if (d.statut === 'retard') r++;
+    });
+    document.getElementById('count-present').textContent = p;
+    document.getElementById('count-absent').textContent = a;
+    document.getElementById('count-retard').textContent = r;
+}
+
+async function saveAttendance() {
+    const classeId = document.getElementById('filter-classe').value;
+    const date = document.getElementById('filter-date').value;
+    if (!classeId || !date) { showToast('Sélectionnez une classe et une date', 'warning'); return; }
+
+    const btn = document.getElementById('btn-save');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px;"></div> Enregistrement...';
+
+    const entries = Object.entries(attendanceData);
+    let errors = 0;
+
+    try {
+        for (const [eid, data] of entries) {
+            try {
+                await postAPI('/attendance/eleves/', {
+                    eleve: parseInt(eid),
+                    classe: parseInt(classeId),
+                    date: date,
+                    statut: data.statut,
+                    motif: data.motif || ''
+                });
+            } catch (err) {
+                errors++;
+            }
+        }
+        if (errors === 0) {
+            showToast('Appel enregistré avec succès !', 'success');
+        } else {
+            showToast(`${entries.length - errors}/${entries.length} enregistrements réussis`, 'warning');
+        }
+        loadRecords();
+    } catch (err) {
+        showToast("Erreur lors de l'enregistrement: " + err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Enregistrer l\'appel';
+    }
+}
+
+async function loadRecords(page = 1) {
+    document.getElementById('records-loading').classList.remove('hidden');
+    document.getElementById('records-container').classList.add('hidden');
+    document.getElementById('records-empty').classList.add('hidden');
+    try {
+        const data = await getAPI('/attendance/eleves/', `page=${page}&page_size=20&ordering=-date`);
+        document.getElementById('records-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('records-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('records-container').classList.remove('hidden');
+            document.getElementById('records-tbody').innerHTML = results.map(r => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 text-sm text-gray-600">${formatDate(r.date)}</td>
+                    <td class="px-4 py-3 text-sm text-gray-800">${escapeHtml(r.classe_nom || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-800">${escapeHtml(r.eleve_nom || '-')}</td>
+                    <td class="px-4 py-3">${getStatusBadge(r.statut)}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500 max-w-[200px] truncate">${escapeHtml(r.motif || '-')}</td>
+                </tr>`).join('');
+        }
+        renderPagination('records-pagination', data, 'loadRecords');
+    } catch (e) {
+        document.getElementById('records-loading').classList.add('hidden');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadClasses(); loadRecords(); });
+</script>
+{% endblock %}

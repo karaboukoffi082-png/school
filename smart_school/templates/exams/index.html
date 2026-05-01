@@ -1,0 +1,372 @@
+{% extends 'base.html' %}
+
+{% block title %}Examens - Smart School ERP{% endblock %}
+{% block page_title %}Gestion des Examens{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Examens</span></li>{% endblock %}
+
+{% block content %}
+<!-- Tabs -->
+<div class="flex items-center gap-1 mb-6 bg-white rounded-xl shadow-sm border border-gray-100 p-1.5">
+    <button onclick="switchTab('examens')" id="tab-examens" class="exam-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors">
+        Examens
+    </button>
+    <button onclick="switchTab('planning')" id="tab-planning" class="exam-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+        Planning
+    </button>
+    <button onclick="switchTab('deliberations')" id="tab-deliberations" class="exam-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+        Délibérations
+    </button>
+</div>
+
+<!-- ═══ Tab: Examens ═══ -->
+<div id="panel-examens">
+    <!-- Toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input type="text" id="exam-search" oninput="loadExams()" placeholder="Rechercher un examen..." class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                <select id="exam-filter-statut" onchange="loadExams()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous les statuts</option>
+                    <option value="planifie">Planifié</option>
+                    <option value="en_cours">En cours</option>
+                    <option value="termine">Terminé</option>
+                </select>
+                <select id="exam-filter-annee" onchange="loadExams()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Toutes les années</option>
+                    <option value="2025-2026">2025-2026</option>
+                    <option value="2024-2025">2024-2025</option>
+                </select>
+            </div>
+            <button onclick="openExamModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                Nouvel examen
+            </button>
+        </div>
+    </div>
+
+    <div id="exams-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="exams-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Aucun examen</h3>
+        <p class="text-sm text-gray-400">Commencez par créer un nouvel examen.</p>
+    </div>
+    <div id="exams-container" class="hidden space-y-3"></div>
+    <div id="exams-pagination" class="mt-4"></div>
+</div>
+
+<!-- ═══ Tab: Planning ═══ -->
+<div id="panel-planning" class="hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select id="plan-filter-exam" onchange="loadPlans()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous les examens</option>
+                </select>
+                <input type="date" id="plan-filter-date" onchange="loadPlans()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+            </div>
+        </div>
+    </div>
+
+    <div id="plans-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="plans-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Aucun planning</h3>
+        <p class="text-sm text-gray-400">Le planning des épreuves n'a pas encore été défini.</p>
+    </div>
+    <div id="plans-container" class="hidden">
+        <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
+            <table class="w-full">
+                <thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Heure</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Matière</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Classe</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Durée</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Salle</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Examen</th>
+                </tr></thead>
+                <tbody id="plans-tbody" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ Tab: Délibérations ═══ -->
+<div id="panel-deliberations" class="hidden">
+    <div id="delib-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="delib-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Aucune délibération</h3>
+        <p class="text-sm text-gray-400">Les délibérations apparaîtront ici après les examens.</p>
+    </div>
+    <div id="delib-container" class="hidden space-y-3"></div>
+</div>
+
+<!-- ═══ Add Exam Modal ═══ -->
+<div id="exam-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Nouvel examen</h3>
+            <button onclick="closeExamModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="exam-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="exam-form" onsubmit="createExam(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Titre <span class="text-red-500">*</span></label>
+                <input type="text" id="new-titre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Ex: Composition du 1er trimestre">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type <span class="text-red-500">*</span></label>
+                    <select id="new-type" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="">Choisir</option>
+                        <option value="Composition">Composition</option>
+                        <option value="Bac blanc">Bac blanc</option>
+                        <option value="Devoir">Devoir</option>
+                        <option value="Contrôle">Contrôle</option>
+                        <option value="Examen final">Examen final</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Année scolaire</label>
+                    <input type="text" id="new-annee" value="2025-2026" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Date de début <span class="text-red-500">*</span></label>
+                    <input type="date" id="new-date-debut" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Date de fin <span class="text-red-500">*</span></label>
+                    <input type="date" id="new-date-fin" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <textarea id="new-description" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Description de l'examen..."></textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeExamModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="exam-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Créer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function switchTab(tab) {
+    ['examens', 'planning', 'deliberations'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+            btn.className = 'exam-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors';
+        } else {
+            btn.className = 'exam-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors';
+        }
+    });
+    if (tab === 'planning') { loadPlans(); loadPlanOptions(); }
+    if (tab === 'deliberations') loadDeliberations();
+}
+
+// ── Exams ──
+async function loadExams(page = 1) {
+    document.getElementById('exams-loading').classList.remove('hidden');
+    document.getElementById('exams-empty').classList.add('hidden');
+    document.getElementById('exams-container').classList.add('hidden');
+
+    const search = document.getElementById('exam-search').value;
+    const statut = document.getElementById('exam-filter-statut').value;
+    const annee = document.getElementById('exam-filter-annee').value;
+    let params = `page=${page}&page_size=15`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+    if (statut) params += `&statut=${statut}`;
+    if (annee) params += `&annee_scolaire=${annee}`;
+
+    try {
+        const data = await getAPI('/exams/examens/', params);
+        document.getElementById('exams-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('exams-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('exams-container').classList.remove('hidden');
+            document.getElementById('exams-container').innerHTML = results.map(e => {
+                const statusConfig = {
+                    planifie: { bg: 'bg-purple-100', text: 'text-purple-700', label: 'Planifié' },
+                    en_cours: { bg: 'bg-blue-100', text: 'text-blue-700', label: 'En cours' },
+                    termine: { bg: 'bg-green-100', text: 'text-green-700', label: 'Terminé' },
+                };
+                const s = statusConfig[e.statut] || { bg: 'bg-gray-100', text: 'text-gray-600', label: e.statut || '-' };
+                const typeColors = {
+                    'Composition': 'border-l-blue-500', 'Bac blanc': 'border-l-red-500',
+                    'Devoir': 'border-l-green-500', 'Contrôle': 'border-l-yellow-500',
+                };
+                const typeColor = typeColors[e.type] || 'border-l-gray-300';
+                return `<div class="bg-white rounded-xl shadow-sm border border-gray-100 border-l-4 ${typeColor} p-4 hover:shadow-md transition-shadow">
+                    <div class="flex items-start justify-between">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                <h4 class="text-sm font-semibold text-gray-800">${escapeHtml(e.titre)}</h4>
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}">${e.statut_display || s.label}</span>
+                            </div>
+                            <p class="text-xs text-gray-500">${escapeHtml(e.type || '')} · ${escapeHtml(e.annee_scolaire || '')}</p>
+                            <div class="flex items-center gap-1 mt-2 text-xs text-gray-500">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                ${formatDate(e.date_debut)} → ${formatDate(e.date_fin)}
+                            </div>
+                        </div>
+                        <button onclick="deleteExam(${e.id})" class="flex-shrink-0 p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Supprimer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        renderPagination('exams-pagination', data, 'loadExams');
+    } catch (e) {
+        document.getElementById('exams-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+function openExamModal() {
+    document.getElementById('exam-modal').classList.remove('hidden');
+    document.getElementById('exam-modal-error').classList.add('hidden');
+}
+function closeExamModal() {
+    document.getElementById('exam-modal').classList.add('hidden');
+}
+
+async function createExam(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('exam-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('exam-btn');
+    btn.disabled = true;
+    btn.textContent = 'Création...';
+    try {
+        await postAPI('/exams/examens/', {
+            titre: document.getElementById('new-titre').value.trim(),
+            type: document.getElementById('new-type').value,
+            date_debut: document.getElementById('new-date-debut').value,
+            date_fin: document.getElementById('new-date-fin').value,
+            annee_scolaire: document.getElementById('new-annee').value.trim(),
+            description: document.getElementById('new-description').value.trim() || null,
+        });
+        showToast('Examen créé avec succès', 'success');
+        closeExamModal();
+        document.getElementById('exam-form').reset();
+        document.getElementById('new-annee').value = '2025-2026';
+        loadExams();
+    } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Créer';
+    }
+}
+
+async function deleteExam(id) {
+    if (!confirm('Supprimer cet examen ?')) return;
+    try {
+        await deleteAPI(`/exams/examens/${id}/`);
+        showToast('Examen supprimé', 'success');
+        loadExams();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+// ── Planning ──
+async function loadPlanOptions() {
+    try {
+        const data = await getAPI('/exams/examens/', 'page_size=100');
+        const sel = document.getElementById('plan-filter-exam');
+        sel.innerHTML = '<option value="">Tous les examens</option>' + (data.results || []).map(e => `<option value="${e.id}">${escapeHtml(e.titre)}</option>`).join('');
+    } catch (e) { console.error('loadPlanOptions error:', e); }
+}
+
+async function loadPlans() {
+    document.getElementById('plans-loading').classList.remove('hidden');
+    document.getElementById('plans-empty').classList.add('hidden');
+    document.getElementById('plans-container').classList.add('hidden');
+
+    let params = 'page_size=50';
+    const examId = document.getElementById('plan-filter-exam').value;
+    if (examId) params += `&examen=${examId}`;
+    const date = document.getElementById('plan-filter-date').value;
+    if (date) params += `&date=${date}`;
+
+    try {
+        const data = await getAPI('/exams/plans/', params);
+        document.getElementById('plans-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('plans-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('plans-container').classList.remove('hidden');
+            document.getElementById('plans-tbody').innerHTML = results.map(p => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 text-sm text-gray-800 font-medium">${formatDate(p.date)}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${p.heure_debut || '-'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-800">${escapeHtml(p.matiere_nom || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(p.classe_nom || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${p.duree ? p.duree + ' min' : '-'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(p.salle || '-')}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">${escapeHtml(p.examen_titre || '-')}</span>
+                    </td>
+                </tr>`).join('');
+        }
+    } catch (e) {
+        document.getElementById('plans-loading').classList.add('hidden');
+        showToast('Erreur de chargement du planning', 'error');
+    }
+}
+
+// ── Délibérations ──
+async function loadDeliberations() {
+    document.getElementById('delib-loading').classList.remove('hidden');
+    document.getElementById('delib-empty').classList.add('hidden');
+    document.getElementById('delib-container').classList.add('hidden');
+
+    try {
+        const data = await getAPI('/exams/deliberations/', 'page_size=50&ordering=-date');
+        document.getElementById('delib-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('delib-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('delib-container').classList.remove('hidden');
+            document.getElementById('delib-container').innerHTML = results.map(d => `
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 hover:shadow-md transition-shadow">
+                    <div class="flex items-start justify-between">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-1">
+                                <div class="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                                <h4 class="text-sm font-semibold text-gray-800">${escapeHtml(d.examen_titre || '-')}</h4>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">${escapeHtml(d.classe_nom || '-')} · ${formatDate(d.date)}</p>
+                            <p class="text-xs text-gray-400 mt-1">${d.nombre_decisions || 0} décision(s) prises</p>
+                            ${d.observations ? `<p class="text-xs text-gray-500 mt-2 italic">${escapeHtml(d.observations)}</p>` : ''}
+                        </div>
+                    </div>
+                </div>`).join('');
+        }
+    } catch (e) {
+        document.getElementById('delib-loading').classList.add('hidden');
+        showToast('Erreur de chargement des délibérations', 'error');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadExams(); });
+</script>
+{% endblock %}

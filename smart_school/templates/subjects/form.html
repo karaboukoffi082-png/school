@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if subject_id %}Modifier{% else %}Nouvelle{% endif %} Matière - Smart School ERP{% endblock %}
+{% block page_title %}{% if subject_id %}Modifier{% else %}Nouvelle{% endif %} matière{% endblock %}
+{% block breadcrumb %}<li>/ <a href="/subjects/" class="hover:text-primary-600">Matières</a> / <span class="text-gray-700">{% if subject_id %}Modifier{% else %}Nouvelle{% endif %}</span></li>{% endblock %}
+
+{% block content %}
+<a href="/subjects/" class="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary-600 mb-4 transition-colors">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    Retour à la liste
+</a>
+
+<div class="max-w-2xl mx-auto">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 sm:p-8">
+        <!-- Error Display -->
+        <div id="form-error" class="hidden mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <div class="flex items-start gap-2">
+                <svg class="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <div>
+                    <p class="text-sm font-semibold text-red-700">Erreur de validation</p>
+                    <ul id="form-error-list" class="mt-1 text-sm text-red-600 list-disc list-inside"></ul>
+                </div>
+            </div>
+        </div>
+
+        <form id="subject-form" onsubmit="handleSave(event)">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Nom de la matière <span class="text-red-500">*</span></label>
+                    <input type="text" id="f-nom" required placeholder="Ex: Mathématiques"
+                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Code <span class="text-red-500">*</span></label>
+                    <input type="text" id="f-code" required placeholder="MATH-01" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none uppercase">
+                    <p class="text-xs text-gray-400 mt-1">Code unique identifiant la matière</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Coefficient</label>
+                    <input type="number" id="f-coef" value="1" min="1" max="10"
+                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Année scolaire</label>
+                    <input type="text" id="f-annee" placeholder="2025-2026"
+                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none">
+                </div>
+            </div>
+            <div class="mt-5">
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Description</label>
+                <textarea id="f-desc" rows="3" placeholder="Description de la matière..." class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none resize-none"></textarea>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-3 mt-8 pt-6 border-t border-gray-200">
+                <button type="submit" id="save-btn" class="px-6 py-2.5 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    Enregistrer
+                </button>
+                <a href="/subjects/" class="px-6 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm hover:bg-gray-50 transition-colors">Annuler</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const subjectId = {{ subject_id|default:"null" }};
+const isEdit = subjectId !== null;
+
+// ── Show Field Errors ────────────────────────────────────────────────
+function showFieldErrors(errors) {
+    const errEl = document.getElementById('form-error');
+    const listEl = document.getElementById('form-error-list');
+    listEl.innerHTML = '';
+    if (typeof errors === 'string') {
+        listEl.innerHTML = `<li>${escapeHtml(errors)}</li>`;
+    } else if (errors && typeof errors === 'object') {
+        for (const [field, msgs] of Object.entries(errors)) {
+            const label = field.replace(/_/g, ' ');
+            const message = Array.isArray(msgs) ? msgs.join(', ') : msgs;
+            listEl.innerHTML += `<li><strong>${escapeHtml(label)}</strong>: ${escapeHtml(message)}</li>`;
+        }
+    }
+    errEl.classList.remove('hidden');
+    errEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function hideFieldErrors() {
+    document.getElementById('form-error').classList.add('hidden');
+}
+
+// ── Load Subject Data (Edit Mode) ────────────────────────────────────
+async function loadSubject() {
+    if (!isEdit) return;
+    try {
+        const m = await getAPI(`/subjects/matieres/${subjectId}/`);
+        document.getElementById('f-nom').value = m.nom || '';
+        document.getElementById('f-code').value = m.code || '';
+        document.getElementById('f-coef').value = m.coefficient || 1;
+        document.getElementById('f-annee').value = m.annee_scolaire || '';
+        document.getElementById('f-desc').value = m.description || '';
+    } catch (e) {
+        showToast('Erreur de chargement de la matière', 'error');
+    }
+}
+
+// ── Save Subject ─────────────────────────────────────────────────────
+async function handleSave(e) {
+    e.preventDefault();
+    hideFieldErrors();
+
+    const btn = document.getElementById('save-btn');
+
+    const data = {
+        nom: document.getElementById('f-nom').value.trim(),
+        code: document.getElementById('f-code').value.trim().toUpperCase(),
+        coefficient: parseInt(document.getElementById('f-coef').value) || 1,
+        annee_scolaire: document.getElementById('f-annee').value.trim() || null,
+        description: document.getElementById('f-desc').value.trim() || null,
+    };
+
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px;border-top-color:white"></div> Enregistrement...';
+
+    try {
+        if (isEdit) {
+            await putAPI(`/subjects/matieres/${subjectId}/`, data);
+            showToast('Matière modifiée avec succès', 'success');
+        } else {
+            await postAPI('/subjects/matieres/', data);
+            showToast('Matière créée avec succès', 'success');
+            setTimeout(() => window.location.href = '/subjects/', 800);
+        }
+    } catch (err) {
+        showFieldErrors(err.message || 'Une erreur est survenue');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Enregistrer';
+    }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', loadSubject);
+</script>
+{% endblock %}

@@ -1,0 +1,633 @@
+{% extends 'base.html' %}
+
+{% block title %}Comptabilité - Smart School ERP{% endblock %}
+{% block page_title %}Comptabilité & Finance{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Comptabilité</span></li>{% endblock %}
+
+{% block content %}
+<!-- Summary Cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Total encaissé</p><p class="text-xl font-bold text-green-700 mt-1" id="stat-paid">--</p></div>
+            <div class="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">En attente</p><p class="text-xl font-bold text-yellow-700 mt-1" id="stat-pending">--</p></div>
+            <div class="w-10 h-10 bg-yellow-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Impayés</p><p class="text-xl font-bold text-red-700 mt-1" id="stat-unpaid">--</p></div>
+            <div class="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4-4-6 6"/></svg></div>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Nb. paiements</p><p class="text-xl font-bold text-gray-800 mt-1" id="stat-count">--</p></div>
+            <div class="w-10 h-10 bg-gray-50 rounded-lg flex items-center justify-center"><svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg></div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<div class="flex items-center gap-1 mb-6 bg-white rounded-xl shadow-sm border border-gray-100 p-1.5">
+    <button onclick="switchFinTab('paiements')" id="tab-paiements" class="fin-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors">
+        Paiements
+    </button>
+    <button onclick="switchFinTab('frais')" id="tab-frais" class="fin-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+        Frais
+    </button>
+    <button onclick="switchFinTab('rappels')" id="tab-rappels" class="fin-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+        Rappels
+    </button>
+</div>
+
+<!-- Tab: Paiements -->
+<div id="panel-paiements">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select id="pay-filter-statut" onchange="loadPaiements()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous les statuts</option>
+                    <option value="complet">Complet</option>
+                    <option value="partiel">Partiel</option>
+                    <option value="impaye">Impayé</option>
+                </select>
+                <select id="pay-filter-mode" onchange="loadPaiements()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous les modes</option>
+                    <option value="especes">Espèces</option>
+                    <option value="mobile_money">Mobile Money</option>
+                    <option value="carte">Carte bancaire</option>
+                    <option value="virement">Virement</option>
+                </select>
+                <input type="text" id="pay-search" oninput="loadPaiements()" placeholder="Rechercher (élève, reçu)..." class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+            </div>
+            <button onclick="openPaymentModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                Nouveau paiement
+            </button>
+        </div>
+    </div>
+
+    <div id="pay-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="pay-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Aucun paiement</h3>
+        <p class="text-sm text-gray-400">Enregistrez un nouveau paiement.</p>
+    </div>
+    <div id="pay-container" class="hidden">
+        <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
+            <table class="w-full">
+                <thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">N° Reçu</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Élève</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Frais</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Montant payé</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Mode</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Statut</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Actions</th>
+                </tr></thead>
+                <tbody id="pay-tbody" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+    </div>
+    <div id="pay-pagination" class="mt-4"></div>
+</div>
+
+<!-- Tab: Frais -->
+<div id="panel-frais" class="hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1">
+                <input type="text" id="frais-search" oninput="loadFrais()" placeholder="Rechercher un frais..." class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+            </div>
+            <button onclick="openFraisModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                Ajouter des frais
+            </button>
+        </div>
+    </div>
+
+    <div id="frais-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="frais-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Aucun frais défini</h3>
+        <p class="text-sm text-gray-400">Ajoutez des frais scolaires.</p>
+    </div>
+    <div id="frais-container" class="hidden">
+        <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
+            <table class="w-full">
+                <thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Montant</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Année scolaire</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Description</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Actions</th>
+                </tr></thead>
+                <tbody id="frais-tbody" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+    </div>
+    <div id="frais-pagination" class="mt-4"></div>
+</div>
+
+<!-- Tab: Rappels -->
+<div id="panel-rappels" class="hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="text" id="rappel-search" oninput="loadRappels()" placeholder="Rechercher..." class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                <select id="rappel-filter-canal" onchange="loadRappels()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Tous les canaux</option>
+                    <option value="sms">SMS</option>
+                    <option value="email">Email</option>
+                </select>
+            </div>
+            <button onclick="openRappelModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                Nouveau rappel
+            </button>
+        </div>
+    </div>
+
+    <div id="rappel-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="rappel-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+        <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+        <h3 class="text-base font-semibold text-gray-600 mb-1">Aucun rappel</h3>
+        <p class="text-sm text-gray-400">Aucun rappel de paiement envoyé.</p>
+    </div>
+    <div id="rappel-container" class="hidden">
+        <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
+            <table class="w-full">
+                <thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Élève</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Frais</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Canal</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Envoyé</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Actions</th>
+                </tr></thead>
+                <tbody id="rappel-tbody" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+    </div>
+    <div id="rappel-pagination" class="mt-4"></div>
+</div>
+
+<!-- New Payment Modal -->
+<div id="payment-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Nouveau paiement</h3>
+            <button onclick="closePaymentModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="payment-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="payment-form" onsubmit="createPayment(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Élève <span class="text-red-500">*</span></label>
+                <select id="new-pay-eleve" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir un élève</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Frais <span class="text-red-500">*</span></label>
+                <select id="new-pay-frais" required onchange="onFraisChange()" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir un frais</option></select>
+                <p id="frais-montant-info" class="hidden text-xs text-gray-500 mt-1"></p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Montant payé <span class="text-red-500">*</span></label>
+                    <input type="number" id="new-pay-montant" required min="1" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="0">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Mode <span class="text-red-500">*</span></label>
+                    <select id="new-pay-mode" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="especes">Espèces</option>
+                        <option value="mobile_money">Mobile Money</option>
+                        <option value="carte">Carte bancaire</option>
+                        <option value="virement">Virement</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Référence</label>
+                <input type="text" id="new-pay-ref" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Numéro de transaction (optionnel)">
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closePaymentModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="pay-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- New Frais Modal -->
+<div id="frais-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Ajouter des frais</h3>
+            <button onclick="closeFraisModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="frais-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="frais-form" onsubmit="createFrais(event)" class="p-6 space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type de frais <span class="text-red-500">*</span></label>
+                    <select id="new-frais-type" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Montant (FCFA) <span class="text-red-500">*</span></label>
+                    <input type="number" id="new-frais-montant" required min="0" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="0">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Année scolaire <span class="text-red-500">*</span></label>
+                <input type="text" id="new-frais-annee" required value="2025-2026" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="2025-2026">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <textarea id="new-frais-desc" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Description optionnelle..."></textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeFraisModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="frais-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Ajouter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- New Rappel Modal -->
+<div id="rappel-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Nouveau rappel</h3>
+            <button onclick="closeRappelModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="rappel-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="rappel-form" onsubmit="createRappel(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Élève <span class="text-red-500">*</span></label>
+                <select id="new-rappel-eleve" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir un élève</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Frais <span class="text-red-500">*</span></label>
+                <select id="new-rappel-frais" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir un frais</option></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Canal <span class="text-red-500">*</span></label>
+                    <select id="new-rappel-canal" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="sms">SMS</option>
+                        <option value="email">Email</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Message <span class="text-red-500">*</span></label>
+                <textarea id="new-rappel-message" required rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Message du rappel..."></textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeRappelModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="rappel-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Envoyer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const fraisCache = {};
+
+function switchFinTab(tab) {
+    ['paiements', 'frais', 'rappels'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+            btn.className = 'fin-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary-600 text-white transition-colors';
+        } else {
+            btn.className = 'fin-tab flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors';
+        }
+    });
+    if (tab === 'frais') loadFrais();
+    if (tab === 'rappels') loadRappels();
+}
+
+// ── Stats ──────────────────────────────────────────
+async function loadStats() {
+    try {
+        const allData = await getAPI('/finance/paiements/', 'page_size=100');
+        const results = allData.results || [];
+        let totalPaid = 0, totalPending = 0, totalUnpaid = 0;
+        results.forEach(p => {
+            const amt = parseFloat(p.montant_paye) || 0;
+            if (p.statut === 'complet') totalPaid += amt;
+            else if (p.statut === 'partiel') totalPending += amt;
+            else totalUnpaid += (parseFloat(p.frais_montant) || 0) - amt;
+        });
+        document.getElementById('stat-paid').textContent = formatCurrency(totalPaid);
+        document.getElementById('stat-pending').textContent = formatCurrency(totalPending);
+        document.getElementById('stat-unpaid').textContent = formatCurrency(totalUnpaid);
+        document.getElementById('stat-count').textContent = allData.count || 0;
+    } catch {
+        document.getElementById('stat-paid').textContent = '0';
+        document.getElementById('stat-pending').textContent = '0';
+        document.getElementById('stat-unpaid').textContent = '0';
+        document.getElementById('stat-count').textContent = '0';
+    }
+}
+
+// ── Paiements ──────────────────────────────────────
+async function loadPaymentOptions() {
+    try {
+        const [eleves, frais] = await Promise.all([
+            getAPI('/accounts/users/', 'role=eleve&page_size=200'),
+            getAPI('/finance/frais/', 'page_size=100'),
+        ]);
+        document.getElementById('new-pay-eleve').innerHTML = '<option value="">Choisir un élève</option>' +
+            (eleves.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)} (${escapeHtml(u.matricule || '')})</option>`).join('');
+        fraisCache.all = frais.results || [];
+        document.getElementById('new-pay-frais').innerHTML = '<option value="">Choisir un frais</option>' +
+            fraisCache.all.map(f => `<option value="${f.id}" data-montant="${f.montant}">${escapeHtml(f.type_nom || f.type || '-')} - ${escapeHtml(f.annee_scolaire || '')} (${formatCurrency(f.montant)})</option>`).join('');
+    } catch {}
+}
+
+function onFraisChange() {
+    const sel = document.getElementById('new-pay-frais');
+    const info = document.getElementById('frais-montant-info');
+    const opt = sel.selectedOptions[0];
+    if (opt && opt.dataset.montant) {
+        info.classList.remove('hidden');
+        info.textContent = 'Montant du frais: ' + formatCurrency(opt.dataset.montant);
+        document.getElementById('new-pay-montant').value = opt.dataset.montant;
+    } else {
+        info.classList.add('hidden');
+    }
+}
+
+async function loadPaiements(page = 1) {
+    document.getElementById('pay-loading').classList.remove('hidden');
+    document.getElementById('pay-empty').classList.add('hidden');
+    document.getElementById('pay-container').classList.add('hidden');
+    const statut = document.getElementById('pay-filter-statut').value;
+    const mode = document.getElementById('pay-filter-mode').value;
+    const search = document.getElementById('pay-search').value;
+    let params = `page=${page}&page_size=20`;
+    if (statut) params += `&statut=${statut}`;
+    if (mode) params += `&mode=${mode}`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+    try {
+        const data = await getAPI('/finance/paiements/', params);
+        document.getElementById('pay-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('pay-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('pay-container').classList.remove('hidden');
+            document.getElementById('pay-tbody').innerHTML = results.map(p => `<tr class="hover:bg-gray-50">
+                <td class="px-4 py-3 text-sm text-gray-500 font-mono text-xs">${escapeHtml(p.recu_numero || '-')}</td>
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700">${getInitials(p.eleve_nom || '')}</div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-800">${escapeHtml(p.eleve_nom || '-')}</p>
+                            <p class="text-xs text-gray-400">${escapeHtml(p.eleve_matricule || '')}</p>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(p.frais_nom || '-')}</td>
+                <td class="px-4 py-3 text-sm font-semibold text-gray-800">${formatCurrency(p.montant_paye)}</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">${escapeHtml(p.mode_display || p.mode || '-')}</span></td>
+                <td class="px-4 py-3 text-sm text-gray-600">${formatDate(p.date_paiement)}</td>
+                <td class="px-4 py-3">${getStatusBadge(p.statut)}</td>
+                <td class="px-4 py-3">
+                    <button onclick="deletePayment(${p.id})" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Supprimer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </td>
+            </tr>`).join('');
+        }
+        renderPagination('pay-pagination', data, 'loadPaiements');
+    } catch {
+        document.getElementById('pay-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+function openPaymentModal() {
+    document.getElementById('payment-modal').classList.remove('hidden');
+    document.getElementById('payment-modal-error').classList.add('hidden');
+    document.getElementById('frais-montant-info').classList.add('hidden');
+    loadPaymentOptions();
+}
+function closePaymentModal() { document.getElementById('payment-modal').classList.add('hidden'); }
+
+async function createPayment(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('payment-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('pay-btn');
+    btn.disabled = true;
+    try {
+        const data = {
+            eleve: parseInt(document.getElementById('new-pay-eleve').value),
+            frais: parseInt(document.getElementById('new-pay-frais').value),
+            montant_paye: parseFloat(document.getElementById('new-pay-montant').value),
+            mode: document.getElementById('new-pay-mode').value,
+        };
+        const ref = document.getElementById('new-pay-ref').value.trim();
+        if (ref) data.reference = ref;
+        await postAPI('/finance/paiements/', data);
+        showToast('Paiement enregistré avec succès', 'success');
+        closePaymentModal();
+        document.getElementById('payment-form').reset();
+        loadPaiements();
+        loadStats();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+}
+
+async function deletePayment(id) {
+    if (!confirm('Supprimer ce paiement ?')) return;
+    try { await deleteAPI(`/finance/paiements/${id}/`); showToast('Paiement supprimé', 'success'); loadPaiements(); loadStats(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+
+// ── Frais ──────────────────────────────────────────
+async function loadFraisTypes() {
+    try {
+        const data = await getAPI('/finance/types-frais/', 'page_size=20');
+        const sel = document.getElementById('new-frais-type');
+        sel.innerHTML = '<option value="">Choisir</option>' + (data.results || []).map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+    } catch {}
+}
+
+async function loadFrais(page = 1) {
+    document.getElementById('frais-loading').classList.remove('hidden');
+    document.getElementById('frais-empty').classList.add('hidden');
+    document.getElementById('frais-container').classList.add('hidden');
+    const search = document.getElementById('frais-search').value;
+    let params = `page=${page}&page_size=20`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+    try {
+        const data = await getAPI('/finance/frais/', params);
+        document.getElementById('frais-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('frais-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('frais-container').classList.remove('hidden');
+            document.getElementById('frais-tbody').innerHTML = results.map(f => `<tr class="hover:bg-gray-50">
+                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-700">${escapeHtml(f.type_nom || f.type || '-')}</span></td>
+                <td class="px-4 py-3 text-sm font-semibold text-gray-800">${formatCurrency(f.montant)}</td>
+                <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(f.annee_scolaire || '-')}</td>
+                <td class="px-4 py-3 text-sm text-gray-500 max-w-[200px] truncate">${escapeHtml(f.description || '-')}</td>
+                <td class="px-4 py-3">
+                    <button onclick="deleteFrais(${f.id})" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Supprimer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </td>
+            </tr>`).join('');
+        }
+        renderPagination('frais-pagination', data, 'loadFrais');
+    } catch {
+        document.getElementById('frais-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+function openFraisModal() { document.getElementById('frais-modal').classList.remove('hidden'); document.getElementById('frais-modal-error').classList.add('hidden'); }
+function closeFraisModal() { document.getElementById('frais-modal').classList.add('hidden'); }
+
+async function createFrais(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('frais-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('frais-btn');
+    btn.disabled = true;
+    try {
+        await postAPI('/finance/frais/', {
+            type: parseInt(document.getElementById('new-frais-type').value),
+            montant: parseFloat(document.getElementById('new-frais-montant').value),
+            annee_scolaire: document.getElementById('new-frais-annee').value.trim(),
+            description: document.getElementById('new-frais-desc').value.trim() || undefined,
+        });
+        showToast('Frais ajoutés avec succès', 'success');
+        closeFraisModal();
+        document.getElementById('frais-form').reset();
+        loadFrais();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+}
+
+async function deleteFrais(id) {
+    if (!confirm('Supprimer ces frais ?')) return;
+    try { await deleteAPI(`/finance/frais/${id}/`); showToast('Frais supprimés', 'success'); loadFrais(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+
+// ── Rappels ────────────────────────────────────────
+async function loadRappelOptions() {
+    try {
+        const [eleves, frais] = await Promise.all([
+            getAPI('/accounts/users/', 'role=eleve&page_size=200'),
+            getAPI('/finance/frais/', 'page_size=100'),
+        ]);
+        document.getElementById('new-rappel-eleve').innerHTML = '<option value="">Choisir un élève</option>' +
+            (eleves.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)}</option>`).join('');
+        document.getElementById('new-rappel-frais').innerHTML = '<option value="">Choisir un frais</option>' +
+            (frais.results || []).map(f => `<option value="${f.id}">${escapeHtml(f.type_nom || f.type || '-')} (${formatCurrency(f.montant)})</option>`).join('');
+    } catch {}
+}
+
+async function loadRappels(page = 1) {
+    document.getElementById('rappel-loading').classList.remove('hidden');
+    document.getElementById('rappel-empty').classList.add('hidden');
+    document.getElementById('rappel-container').classList.add('hidden');
+    const search = document.getElementById('rappel-search').value;
+    const canal = document.getElementById('rappel-filter-canal').value;
+    let params = `page=${page}&page_size=20`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+    if (canal) params += `&canal=${canal}`;
+    try {
+        const data = await getAPI('/finance/rappels/', params);
+        document.getElementById('rappel-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('rappel-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('rappel-container').classList.remove('hidden');
+            document.getElementById('rappel-tbody').innerHTML = results.map(r => `<tr class="hover:bg-gray-50">
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700">${getInitials(r.eleve_nom || '')}</div>
+                        <span class="text-sm font-medium text-gray-800">${escapeHtml(r.eleve_nom || '-')}</span>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(r.frais_nom || '-')}</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${r.canal === 'sms' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}">${escapeHtml(r.canal_display || r.canal || '-')}</span></td>
+                <td class="px-4 py-3 text-sm text-gray-600">${formatDateTime(r.date_rappel)}</td>
+                <td class="px-4 py-3">${r.envoye
+                    ? '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">Envoyé</span>'
+                    : '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">En attente</span>'}</td>
+                <td class="px-4 py-3">
+                    <button onclick="deleteRappel(${r.id})" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Supprimer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </td>
+            </tr>`).join('');
+        }
+        renderPagination('rappel-pagination', data, 'loadRappels');
+    } catch {
+        document.getElementById('rappel-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+function openRappelModal() { document.getElementById('rappel-modal').classList.remove('hidden'); document.getElementById('rappel-modal-error').classList.add('hidden'); loadRappelOptions(); }
+function closeRappelModal() { document.getElementById('rappel-modal').classList.add('hidden'); }
+
+async function createRappel(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('rappel-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('rappel-btn');
+    btn.disabled = true;
+    try {
+        await postAPI('/finance/rappels/', {
+            eleve: parseInt(document.getElementById('new-rappel-eleve').value),
+            frais: parseInt(document.getElementById('new-rappel-frais').value),
+            canal: document.getElementById('new-rappel-canal').value,
+            message: document.getElementById('new-rappel-message').value.trim(),
+        });
+        showToast('Rappel créé avec succès', 'success');
+        closeRappelModal();
+        document.getElementById('rappel-form').reset();
+        loadRappels();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+}
+
+async function deleteRappel(id) {
+    if (!confirm('Supprimer ce rappel ?')) return;
+    try { await deleteAPI(`/finance/rappels/${id}/`); showToast('Rappel supprimé', 'success'); loadRappels(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+
+// ── Init ───────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    loadStats();
+    loadPaiements();
+    loadFraisTypes();
+});
+</script>
+{% endblock %}

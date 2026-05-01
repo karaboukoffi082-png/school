@@ -1,0 +1,463 @@
+{% extends 'base.html' %}
+
+{% block title %}Bulletins de Notes - Smart School ERP{% endblock %}
+{% block page_title %}Bulletins de Notes{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Bulletins</span></li>{% endblock %}
+
+{% block extra_head %}
+<style>
+.modal-overlay{transition:opacity .2s ease}
+.modal-panel{transition:transform .2s ease,opacity .2s ease}
+.modal-overlay.active{opacity:1;pointer-events:auto}
+.modal-overlay.active .modal-panel{transform:scale(1);opacity:1}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Stats Row -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-primary-100 flex items-center justify-center flex-shrink-0">
+            <svg class="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </div>
+        <div>
+            <p class="text-2xl font-bold text-gray-800" id="stat-total">0</p>
+            <p class="text-xs text-gray-500">Total bulletins</p>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0">
+            <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div>
+            <p class="text-2xl font-bold text-green-700" id="stat-signed">0</p>
+            <p class="text-xs text-gray-500">Signés</p>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0">
+            <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div>
+            <p class="text-2xl font-bold text-amber-700" id="stat-unsigned">0</p>
+            <p class="text-xs text-gray-500">Non signés</p>
+        </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0">
+            <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2m0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        </div>
+        <div>
+            <p class="text-2xl font-bold text-purple-700" id="stat-avg">--</p>
+            <p class="text-xs text-gray-500">Moyenne générale</p>
+        </div>
+    </div>
+</div>
+
+<!-- Filters + Actions -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+            <select id="filter-classe" onchange="loadBulletins(1)" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none min-w-[150px]">
+                <option value="">Toutes les classes</option>
+            </select>
+            <select id="filter-periode" onchange="loadBulletins(1)" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none min-w-[160px]">
+                <option value="">Toutes les périodes</option>
+                <option value="1er Trimestre">1er Trimestre</option>
+                <option value="2eme Trimestre">2ème Trimestre</option>
+                <option value="3eme Trimestre">3ème Trimestre</option>
+            </select>
+            <input type="text" id="filter-annee" placeholder="Année scolaire" value="2025-2026" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none min-w-[130px]" onchange="loadBulletins(1)">
+            <div class="relative flex-1 max-w-xs">
+                <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input type="text" id="filter-search" placeholder="Rechercher un élève..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" oninput="debounceSearch()">
+            </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <button onclick="openModal('modal-create')" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                <span class="hidden sm:inline">Générer un bulletin</span>
+                <span class="sm:hidden">Générer</span>
+            </button>
+            <button onclick="openModal('modal-batch')" class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <span class="hidden sm:inline">Par classe</span>
+                <span class="sm:hidden">Batch</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Bulletin Table -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div id="loading" class="p-12 text-center"><div class="spinner mx-auto"></div></div>
+    <div id="table-container" class="hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
+                    <tr>
+                        <th class="px-4 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Élève</th>
+                        <th class="px-4 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Classe</th>
+                        <th class="px-4 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Période</th>
+                        <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Moyenne</th>
+                        <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Rang</th>
+                        <th class="px-4 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Mention</th>
+                        <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Signature</th>
+                        <th class="px-4 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+    </div>
+    <div id="empty" class="hidden p-12 text-center">
+        <div class="flex flex-col items-center gap-3">
+            <div class="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center">
+                <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <p class="text-gray-500 text-sm font-medium">Aucun bulletin trouvé</p>
+            <p class="text-gray-400 text-xs">Générez votre premier bulletin pour commencer</p>
+        </div>
+    </div>
+</div>
+<div id="pagination" class="mt-4"></div>
+
+<!-- Modal: Generate Single Bulletin -->
+<div id="modal-create" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 opacity-0 pointer-events-none p-4">
+    <div class="modal-panel bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto transform scale-95 opacity-0">
+        <div class="sticky top-0 bg-white px-6 py-4 border-b border-gray-100 rounded-t-2xl z-10">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-gray-800">Générer un bulletin</h3>
+                <button onclick="closeModal('modal-create')" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+        <form id="form-create" onsubmit="submitCreate(event)" class="p-6 space-y-4">
+            <div id="create-error" class="hidden p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Classe <span class="text-red-500">*</span></label>
+                <select id="c-classe" required class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none" onchange="loadStudentsForClass()">
+                    <option value="">Choisir</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Élève <span class="text-red-500">*</span></label>
+                <select id="c-eleve" required class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Sélectionner un élève</option>
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type <span class="text-red-500">*</span></label>
+                    <select id="c-type" required class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="">Choisir</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Période <span class="text-red-500">*</span></label>
+                    <select id="c-periode" required class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="">Choisir</option>
+                        <option value="1er Trimestre">1er Trimestre</option>
+                        <option value="2eme Trimestre">2ème Trimestre</option>
+                        <option value="3eme Trimestre">3ème Trimestre</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeModal('modal-create')" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="btn-create" class="flex-1 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors shadow-sm">Générer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Batch Generate -->
+<div id="modal-batch" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 opacity-0 pointer-events-none p-4">
+    <div class="modal-panel bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto transform scale-95 opacity-0">
+        <div class="sticky top-0 bg-white px-6 py-4 border-b border-gray-100 rounded-t-2xl z-10">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-gray-800">Génération par classe</h3>
+                <button onclick="closeModal('modal-batch')" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+        <form id="form-batch" onsubmit="submitBatch(event)" class="p-6 space-y-4">
+            <div id="batch-error" class="hidden p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+            <p class="text-sm text-gray-500 bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
+                <svg class="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                Génère un bulletin pour chaque élève actif de la classe sélectionnée.
+            </p>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Classe <span class="text-red-500">*</span></label>
+                <select id="b-classe" required class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                    <option value="">Choisir une classe</option>
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type <span class="text-red-500">*</span></label>
+                    <select id="b-type" required class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="">Choisir</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Période <span class="text-red-500">*</span></label>
+                    <select id="b-periode" required class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="">Choisir</option>
+                        <option value="1er Trimestre">1er Trimestre</option>
+                        <option value="2eme Trimestre">2ème Trimestre</option>
+                        <option value="3eme Trimestre">3ème Trimestre</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeModal('modal-batch')" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="btn-batch" class="flex-1 px-4 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors shadow-sm">Générer pour la classe</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let searchTimer = null;
+
+async function loadOptions() {
+    try {
+        const [classes, types] = await Promise.all([
+            getAPI('/classes/classes/', 'page_size=100'),
+            getAPI('/bulletins/types/', 'page_size=100')
+        ]);
+        const classOpts = (classes.results || []).map(c => `<option value="${c.id}">${escapeHtml(c.nom)}</option>`).join('');
+        document.getElementById('filter-classe').innerHTML = '<option value="">Toutes les classes</option>' + classOpts;
+        document.getElementById('c-classe').innerHTML = '<option value="">Choisir</option>' + classOpts;
+        document.getElementById('b-classe').innerHTML = '<option value="">Choisir une classe</option>' + classOpts;
+        const typeOpts = (types.results || []).map(t => `<option value="${t.id}">${escapeHtml(t.nom)}</option>`).join('');
+        document.getElementById('c-type').innerHTML = '<option value="">Choisir</option>' + typeOpts;
+        document.getElementById('b-type').innerHTML = '<option value="">Choisir</option>' + typeOpts;
+    } catch (e) { console.error('loadOptions error:', e); }
+}
+
+function loadStudentsForClass() {
+    const classeId = document.getElementById('c-classe').value;
+    if (!classeId) {
+        document.getElementById('c-eleve').innerHTML = '<option value="">Sélectionner un élève</option>';
+        return;
+    }
+    getAPI('/classes/inscriptions/', `classe=${classeId}&statut=actif&page_size=100`)
+        .then(data => {
+            const opts = (data.results || []).map(ins => {
+                const name = ins.eleve_name || ins.eleve || '-';
+                const eid = ins.eleve_id || ins.eleve;
+                return `<option value="${eid}">${escapeHtml(name)}</option>`;
+            }).join('');
+            document.getElementById('c-eleve').innerHTML = '<option value="">Sélectionner un élève</option>' + opts;
+        })
+        .catch(() => {});
+}
+
+function openModal(id) {
+    const el = document.getElementById(id);
+    el.classList.remove('pointer-events-none');
+    requestAnimationFrame(() => {
+        el.style.opacity = '1';
+        el.style.pointerEvents = 'auto';
+        el.classList.add('active');
+    });
+}
+
+function closeModal(id) {
+    const el = document.getElementById(id);
+    el.classList.remove('active');
+    el.style.opacity = '0';
+    el.style.pointerEvents = 'none';
+}
+
+async function submitCreate(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('create-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('btn-create');
+    btn.disabled = true;
+    btn.textContent = 'Génération...';
+    try {
+        await postAPI('/bulletins/bulletins/', {
+            eleve: parseInt(document.getElementById('c-eleve').value),
+            classe: parseInt(document.getElementById('c-classe').value),
+            type: parseInt(document.getElementById('c-type').value),
+            periode: document.getElementById('c-periode').value,
+            annee_scolaire: document.getElementById('filter-annee').value.trim() || '2025-2026',
+        });
+        showToast('Bulletin généré avec succès', 'success');
+        closeModal('modal-create');
+        loadBulletins(1);
+    } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Générer';
+    }
+}
+
+async function submitBatch(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('batch-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('btn-batch');
+    btn.disabled = true;
+    btn.textContent = 'Génération...';
+    try {
+        const classeId = parseInt(document.getElementById('b-classe').value);
+        const typeId = parseInt(document.getElementById('b-type').value);
+        const periode = document.getElementById('b-periode').value;
+        const annee = document.getElementById('filter-annee').value.trim() || '2025-2026';
+
+        // Load students and create bulletins for each
+        const insData = await getAPI('/classes/inscriptions/', `classe=${classeId}&statut=actif&page_size=100`);
+        const students = insData.results || [];
+        let count = 0;
+        for (const ins of students) {
+            const eid = ins.eleve_id || ins.eleve;
+            try {
+                await postAPI('/bulletins/bulletins/', {
+                    eleve: parseInt(eid),
+                    classe: classeId,
+                    type: typeId,
+                    periode: periode,
+                    annee_scolaire: annee,
+                });
+                count++;
+            } catch {}
+        }
+        showToast(`${count} bulletin(s) généré(s) avec succès`, 'success');
+        closeModal('modal-batch');
+        loadBulletins(1);
+    } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Générer pour la classe';
+    }
+}
+
+async function loadBulletins(page = 1) {
+    const classe = document.getElementById('filter-classe').value;
+    const periode = document.getElementById('filter-periode').value;
+    const annee = document.getElementById('filter-annee').value;
+    const search = document.getElementById('filter-search').value;
+    let params = `page=${page}&page_size=25&ordering=-date_emission`;
+    if (classe) params += `&classe=${classe}`;
+    if (periode) params += `&periode=${encodeURIComponent(periode)}`;
+    if (annee) params += `&annee_scolaire=${encodeURIComponent(annee)}`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+
+    document.getElementById('loading').classList.remove('hidden');
+    document.getElementById('table-container').classList.add('hidden');
+    document.getElementById('empty').classList.add('hidden');
+
+    try {
+        const data = await getAPI('/bulletins/bulletins/', params);
+        document.getElementById('loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('empty').classList.remove('hidden');
+            updateStats([]);
+        } else {
+            document.getElementById('table-container').classList.remove('hidden');
+            document.getElementById('tbody').innerHTML = results.map(b => {
+                const avg = parseFloat(b.moyenne_generale || 0);
+                const avgColor = avg >= 14 ? 'text-green-700' : avg >= 10 ? 'text-primary-700' : avg > 0 && avg < 10 ? 'text-red-700' : 'text-gray-600';
+                const mentionBadge = b.mention
+                    ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">${escapeHtml(b.mention)}</span>`
+                    : '<span class="text-xs text-gray-400">-</span>';
+                return `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700 flex-shrink-0">${getInitials(b.eleve_nom || 'U')}</div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-gray-800 truncate">${escapeHtml(b.eleve_nom || '-')}</p>
+                                <p class="text-xs text-gray-400">${escapeHtml(b.eleve_matricule || '')}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(b.classe_nom || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(b.periode || '-')}</td>
+                    <td class="px-4 py-3 text-center text-sm font-bold ${avgColor}">${b.moyenne_generale || '-'}</td>
+                    <td class="px-4 py-3 text-center text-sm text-gray-600">${b.rang ? b.rang + 'e' : '-'}</td>
+                    <td class="px-4 py-3">${mentionBadge}</td>
+                    <td class="px-4 py-3 text-center">${b.signature_direction
+                        ? '<span class="inline-flex items-center gap-1 text-green-600 text-xs font-medium"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>Signé</span>'
+                        : '<span class="text-gray-400 text-xs">Non signé</span>'
+                    }</td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="flex items-center justify-end gap-1">
+                            <a href="/bulletins/${b.id}/" class="p-1.5 rounded-lg hover:bg-primary-50 text-gray-400 hover:text-primary-600 transition-colors" title="Voir">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            </a>
+                            <a href="/api/v1/bulletins/bulletins/${b.id}/pdf/" target="_blank" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="PDF">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                            </a>
+                            ${!b.signature_direction ? `<button onclick="signBulletin(${b.id})" class="p-1.5 rounded-lg hover:bg-green-50 text-gray-400 hover:text-green-600 transition-colors" title="Signer"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></button>` : ''}
+                            <button onclick="deleteBulletin(${b.id})" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors" title="Supprimer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+            updateStats(results);
+        }
+        renderPagination('pagination', data, 'loadBulletins');
+    } catch (e) {
+        document.getElementById('loading').classList.add('hidden');
+        showToast('Erreur de chargement des bulletins', 'error');
+    }
+}
+
+function updateStats(results) {
+    document.getElementById('stat-total').textContent = results.length;
+    const signed = results.filter(b => b.signature_direction).length;
+    document.getElementById('stat-signed').textContent = signed;
+    document.getElementById('stat-unsigned').textContent = results.length - signed;
+    const avgs = results.map(b => parseFloat(b.moyenne_generale || 0)).filter(v => v > 0);
+    const avg = avgs.length ? (avgs.reduce((a, b) => a + b, 0) / avgs.length).toFixed(2) : '--';
+    document.getElementById('stat-avg').textContent = avg;
+}
+
+async function signBulletin(id) {
+    if (!confirm('Signer ce bulletin ?')) return;
+    try {
+        await postAPI(`/bulletins/bulletins/${id}/sign/`, {});
+        showToast('Bulletin signé avec succès', 'success');
+        loadBulletins();
+    } catch (err) {
+        showToast('Erreur: ' + err.message, 'error');
+    }
+}
+
+async function deleteBulletin(id) {
+    if (!confirm('Supprimer ce bulletin ?')) return;
+    try {
+        await deleteAPI(`/bulletins/bulletins/${id}/`);
+        showToast('Bulletin supprimé', 'success');
+        loadBulletins();
+    } catch (err) {
+        showToast('Erreur: ' + err.message, 'error');
+    }
+}
+
+function debounceSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadBulletins(1), 400);
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadOptions(); loadBulletins(); });
+</script>
+{% endblock %}

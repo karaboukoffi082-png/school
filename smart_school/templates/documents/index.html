@@ -1,0 +1,354 @@
+{% extends 'base.html' %}
+
+{% block title %}Documents - Smart School ERP{% endblock %}
+{% block page_title %}Documents{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Documents</span></li>{% endblock %}
+
+{% block content %}
+<!-- Toolbar -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="filter-type" onchange="loadDocuments()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Tous les types</option>
+            </select>
+            <select id="filter-eleve" onchange="loadDocuments()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Tous les élèves</option>
+            </select>
+            <input type="text" id="search-input" oninput="loadDocuments()" placeholder="Rechercher un document..." class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+        </div>
+        <button onclick="openUploadModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            Charger un document
+        </button>
+    </div>
+</div>
+
+<!-- Documents Table -->
+<div id="docs-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+<div id="docs-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+    <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+    <h3 class="text-base font-semibold text-gray-600 mb-1">Aucun document</h3>
+    <p class="text-sm text-gray-400">Chargez un document pour commencer.</p>
+</div>
+<div id="docs-container" class="hidden">
+    <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
+        <table class="w-full">
+            <thead class="bg-gray-50"><tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Élève</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Titre</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date création</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Validité</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Créé par</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Actions</th>
+            </tr></thead>
+            <tbody id="docs-tbody" class="divide-y divide-gray-100"></tbody>
+        </table>
+    </div>
+</div>
+<div id="docs-pagination" class="mt-4"></div>
+
+<!-- Upload Modal -->
+<div id="upload-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Charger un document</h3>
+            <button onclick="closeUploadModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="upload-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="upload-form" onsubmit="uploadDocument(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Élève <span class="text-red-500">*</span></label>
+                <select id="new-doc-eleve" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type de document <span class="text-red-500">*</span></label>
+                    <select id="new-doc-type" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Valide jusqu'au</label>
+                    <input type="date" id="new-doc-validite" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Titre <span class="text-red-500">*</span></label>
+                <input type="text" id="new-doc-titre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Ex: Certificat de naissance">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Fichier <span class="text-red-500">*</span></label>
+                <div id="file-drop" class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-primary-400 transition-colors cursor-pointer" onclick="document.getElementById('new-doc-file').click()">
+                    <div id="file-preview" class="hidden">
+                        <svg class="w-10 h-10 mx-auto text-primary-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <p id="file-name" class="text-sm font-medium text-gray-700"></p>
+                        <p id="file-size" class="text-xs text-gray-400 mt-0.5"></p>
+                    </div>
+                    <div id="file-placeholder">
+                        <svg class="w-10 h-10 mx-auto text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                        <p class="text-sm text-gray-500">Cliquez ou glissez-déposez un fichier</p>
+                        <p class="text-xs text-gray-400 mt-1">PDF, Image, Word — Max 10 Mo</p>
+                    </div>
+                </div>
+                <input type="file" id="new-doc-file" required class="hidden" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="previewFile(this)">
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeUploadModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="upload-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Charger</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const docTypeConfig = {
+    certificat_naissance: { icon: '\uD83D\uDCC4', badge: 'bg-blue-100 text-blue-700' },
+    certificat_scolarite: { icon: '\uD83C\uDF93', badge: 'bg-green-100 text-green-700' },
+    certificat_presence: { icon: '\u2705', badge: 'bg-teal-100 text-teal-700' },
+    attestation: { icon: '\uD83D\uDCCB', badge: 'bg-purple-100 text-purple-700' },
+    bulletin: { icon: '\uD83D\uDCCA', badge: 'bg-orange-100 text-orange-700' },
+    recu: { icon: '\uD83E\uDDFE', badge: 'bg-yellow-100 text-yellow-700' },
+    autre: { icon: '\uD83D\uDCC1', badge: 'bg-gray-100 text-gray-700' },
+};
+
+function getDocTypeBadge(typeNom) {
+    if (!typeNom) return docTypeConfig.autre.badge;
+    const key = (typeNom || '').toLowerCase().replace(/é/g, 'e').replace(/è/g, 'e');
+    for (const [k, v] of Object.entries(docTypeConfig)) {
+        if (key.includes(k.replace(/_/g, ' '))) return v.badge;
+    }
+    return docTypeConfig.autre.badge;
+}
+
+function getDocTypeIcon(typeNom) {
+    if (!typeNom) return docTypeConfig.autre.icon;
+    const key = (typeNom || '').toLowerCase().replace(/é/g, 'e').replace(/è/g, 'e');
+    for (const [k, v] of Object.entries(docTypeConfig)) {
+        if (key.includes(k.replace(/_/g, ' '))) return v.icon;
+    }
+    return docTypeConfig.autre.icon;
+}
+
+function getFileIcon(filename) {
+    if (!filename) return '\uD83D\uDCC4';
+    const ext = filename.split('.').pop().toLowerCase();
+    if (ext === 'pdf') return '\uD83D\uDCD5';
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return '\uD83D\uDDBC\uFE0F';
+    if (['doc', 'docx'].includes(ext)) return '\uD83D\uDCDD';
+    return '\uD83D\uDCC4';
+}
+
+function formatFileSize(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024) return bytes + ' o';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' Ko';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' Mo';
+}
+
+async function loadDocTypes() {
+    try {
+        const data = await getAPI('/documents/types/', 'page_size=20');
+        const opts = data.results || [];
+        const filterSel = document.getElementById('filter-type');
+        const newSel = document.getElementById('new-doc-type');
+        filterSel.innerHTML = '<option value="">Tous les types</option>' + opts.map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+        newSel.innerHTML = '<option value="">Choisir</option>' + opts.map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+    } catch {}
+}
+
+async function loadDocStudents() {
+    try {
+        const data = await getAPI('/accounts/users/', 'role=eleve&page_size=200');
+        const opts = data.results || [];
+        const filterSel = document.getElementById('filter-eleve');
+        const newSel = document.getElementById('new-doc-eleve');
+        filterSel.innerHTML = '<option value="">Tous les élèves</option>' + opts.map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)} (${escapeHtml(u.matricule || '')})</option>`).join('');
+        newSel.innerHTML = '<option value="">Choisir</option>' + opts.map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)}</option>`).join('');
+    } catch {}
+}
+
+async function loadDocuments(page = 1) {
+    document.getElementById('docs-loading').classList.remove('hidden');
+    document.getElementById('docs-empty').classList.add('hidden');
+    document.getElementById('docs-container').classList.add('hidden');
+    const type = document.getElementById('filter-type').value;
+    const eleve = document.getElementById('filter-eleve').value;
+    const search = document.getElementById('search-input').value;
+    let params = `page=${page}&page_size=20`;
+    if (type) params += `&type=${type}`;
+    if (eleve) params += `&eleve=${eleve}`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+    try {
+        const data = await getAPI('/documents/documents/', params);
+        document.getElementById('docs-loading').classList.add('hidden');
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('docs-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('docs-container').classList.remove('hidden');
+            document.getElementById('docs-tbody').innerHTML = results.map(d => {
+                const badge = getDocTypeBadge(d.type_nom);
+                const icon = getDocTypeIcon(d.type_nom);
+                const isExpired = d.valide_jusqua && new Date(d.valide_jusqua) < new Date();
+                const expiresSoon = d.valide_jusqua && !isExpired;
+                const daysLeft = expiresSoon ? Math.ceil((new Date(d.valide_jusqua) - new Date()) / (1000 * 60 * 60 * 24)) : 0;
+                let validiteHtml = '<span class="text-sm text-gray-400">-</span>';
+                if (d.valide_jusqua) {
+                    if (isExpired) {
+                        validiteHtml = `<span class="text-sm text-red-600 font-medium">Expiré (${formatDate(d.valide_jusqua)})</span>`;
+                    } else if (daysLeft <= 30) {
+                        validiteHtml = `<span class="text-sm text-yellow-600 font-medium">Expire dans ${daysLeft}j</span>`;
+                    } else {
+                        validiteHtml = `<span class="text-sm text-green-600">${formatDate(d.valide_jusqua)}</span>`;
+                    }
+                }
+                return `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700">${getInitials(d.eleve_nom || d.eleve || '')}</div>
+                            <div>
+                                <p class="text-sm font-medium text-gray-800">${escapeHtml(d.eleve_nom || '-')}</p>
+                                <p class="text-xs text-gray-400">${escapeHtml(d.eleve_matricule || '')}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${badge}">
+                            ${icon} ${escapeHtml(d.type_nom || d.type || '-')}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-lg">${getFileIcon(d.fichier || d.fichier_url || '')}</span>
+                            <span class="text-sm text-gray-800">${escapeHtml(d.titre || '-')}</span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${formatDateTime(d.date_creation)}</td>
+                    <td class="px-4 py-3">${validiteHtml}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500">${escapeHtml(d.cree_par_nom || '-')}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-1">
+                            ${d.fichier_url ? `<a href="${escapeHtml(d.fichier_url)}" target="_blank" class="p-1.5 rounded-lg hover:bg-primary-50 text-gray-400 hover:text-primary-600 transition-colors" title="Voir/Télécharger">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            </a>` : ''}
+                            <button onclick="deleteDocument(${d.id})" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Supprimer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+        renderPagination('docs-pagination', data, 'loadDocuments');
+    } catch {
+        document.getElementById('docs-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+function previewFile(input) {
+    const preview = document.getElementById('file-preview');
+    const placeholder = document.getElementById('file-placeholder');
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        document.getElementById('file-name').textContent = file.name;
+        document.getElementById('file-size').textContent = formatFileSize(file.size);
+        preview.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+    } else {
+        preview.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+    }
+}
+
+function openUploadModal() {
+    document.getElementById('upload-modal').classList.remove('hidden');
+    document.getElementById('upload-modal-error').classList.add('hidden');
+    document.getElementById('file-preview').classList.add('hidden');
+    document.getElementById('file-placeholder').classList.remove('hidden');
+    document.getElementById('new-doc-file').value = '';
+    loadDocStudents();
+}
+function closeUploadModal() { document.getElementById('upload-modal').classList.add('hidden'); }
+
+async function uploadDocument(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('upload-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('upload-btn');
+    btn.disabled = true;
+    btn.textContent = 'Chargement...';
+
+    const fileInput = document.getElementById('new-doc-file');
+    if (!fileInput.files || !fileInput.files[0]) {
+        errEl.textContent = 'Veuillez sélectionner un fichier';
+        errEl.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'Charger';
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('eleve', document.getElementById('new-doc-eleve').value);
+    formData.append('type', document.getElementById('new-doc-type').value);
+    formData.append('titre', document.getElementById('new-doc-titre').value.trim());
+    formData.append('fichier', fileInput.files[0]);
+    const validite = document.getElementById('new-doc-validite').value;
+    if (validite) formData.append('valide_jusqua', validite);
+
+    try {
+        const token = getAccessToken();
+        const res = await fetch(`${API_BASE}/documents/documents/`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData,
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || err.fichier?.[0] || `Erreur ${res.status}`);
+        }
+        showToast('Document chargé avec succès', 'success');
+        closeUploadModal();
+        document.getElementById('upload-form').reset();
+        document.getElementById('file-preview').classList.add('hidden');
+        document.getElementById('file-placeholder').classList.remove('hidden');
+        loadDocuments();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; btn.textContent = 'Charger'; }
+}
+
+async function deleteDocument(id) {
+    if (!confirm('Supprimer ce document ?')) return;
+    try { await deleteAPI(`/documents/documents/${id}/`); showToast('Document supprimé', 'success'); loadDocuments(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+
+// Drag and drop support
+document.addEventListener('DOMContentLoaded', () => {
+    const dropZone = document.getElementById('file-drop');
+    if (dropZone) {
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('border-primary-400', 'bg-primary-50'); });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('border-primary-400', 'bg-primary-50'); });
+        });
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('new-doc-file').files = files;
+                previewFile(document.getElementById('new-doc-file'));
+            }
+        });
+    }
+
+    loadDocTypes();
+    loadDocStudents();
+    loadDocuments();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,360 @@
+{% extends 'base.html' %}
+
+{% block title %}Emploi du temps - Smart School ERP{% endblock %}
+{% block page_title %}Emploi du temps{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Emploi du temps</span></li>{% endblock %}
+
+{% block content %}
+<!-- Toolbar -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="filter-classe" onchange="loadTimetable()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Sélectionner une classe</option>
+            </select>
+            <select id="filter-day" onchange="filterByDay()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Tous les jours</option>
+                <option value="Lundi">Lundi</option>
+                <option value="Mardi">Mardi</option>
+                <option value="Mercredi">Mercredi</option>
+                <option value="Jeudi">Jeudi</option>
+                <option value="Vendredi">Vendredi</option>
+                <option value="Samedi">Samedi</option>
+            </select>
+            <input type="text" id="search-input" oninput="renderTimetable()" placeholder="Rechercher une matière..." class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                Imprimer
+            </button>
+            <button onclick="openAddModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                Ajouter
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Placeholder -->
+<div id="timetable-placeholder" class="bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+    <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+    <h3 class="text-base font-semibold text-gray-600 mb-1">Emploi du temps</h3>
+    <p class="text-sm text-gray-400">Sélectionnez une classe pour afficher l'emploi du temps hebdomadaire.</p>
+</div>
+
+<!-- Loading -->
+<div id="timetable-loading" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+    <div class="spinner mx-auto mb-4"></div>
+    <p class="text-sm text-gray-500">Chargement de l'emploi du temps...</p>
+</div>
+
+<!-- Empty State -->
+<div id="timetable-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+    <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+    <h3 class="text-base font-semibold text-gray-600 mb-1">Aucun emploi du temps</h3>
+    <p class="text-sm text-gray-400">L'emploi du temps n'a pas encore été configuré pour cette classe.</p>
+    <button onclick="openAddModal()" class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+        Ajouter un créneau
+    </button>
+</div>
+
+<!-- Timetable Grid -->
+<div id="timetable-container" class="hidden">
+    <!-- Day tabs -->
+    <div class="flex items-center gap-1 mb-4 overflow-x-auto pb-1">
+        <button onclick="setActiveDay('')" class="day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-primary-600 text-white" data-day="">Tous</button>
+        <button onclick="setActiveDay('Lundi')" class="day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600 hover:bg-gray-200" data-day="Lundi">Lundi</button>
+        <button onclick="setActiveDay('Mardi')" class="day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600 hover:bg-gray-200" data-day="Mardi">Mardi</button>
+        <button onclick="setActiveDay('Mercredi')" class="day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600 hover:bg-gray-200" data-day="Mercredi">Mercredi</button>
+        <button onclick="setActiveDay('Jeudi')" class="day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600 hover:bg-gray-200" data-day="Jeudi">Jeudi</button>
+        <button onclick="setActiveDay('Vendredi')" class="day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600 hover:bg-gray-200" data-day="Vendredi">Vendredi</button>
+        <button onclick="setActiveDay('Samedi')" class="day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600 hover:bg-gray-200" data-day="Samedi">Samedi</button>
+    </div>
+    <div id="timetable-days" class="space-y-6"></div>
+</div>
+
+<!-- Add Modal -->
+<div id="add-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Ajouter un créneau</h3>
+            <button onclick="closeAddModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="add-form" onsubmit="createEntry(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Classe <span class="text-red-500">*</span></label>
+                <select id="add-classe" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Matière <span class="text-red-500">*</span></label>
+                <select id="add-matiere" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Enseignant <span class="text-red-500">*</span></label>
+                <select id="add-enseignant" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Créneau horaire <span class="text-red-500">*</span></label>
+                <select id="add-creneau" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Salle</label>
+                <input type="text" id="add-salle" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Ex: Salle A1">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Année scolaire</label>
+                <input type="text" id="add-annee" value="2025-2026" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeAddModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="add-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let timetableData = [];
+let activeDay = '';
+
+const subjectColors = [
+    { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-800', badge: 'bg-blue-100 text-blue-700' },
+    { bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-800', badge: 'bg-green-100 text-green-700' },
+    { bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-800', badge: 'bg-purple-100 text-purple-700' },
+    { bg: 'bg-orange-50', border: 'border-orange-200', text: 'text-orange-800', badge: 'bg-orange-100 text-orange-700' },
+    { bg: 'bg-pink-50', border: 'border-pink-200', text: 'text-pink-800', badge: 'bg-pink-100 text-pink-700' },
+    { bg: 'bg-teal-50', border: 'border-teal-200', text: 'text-teal-800', badge: 'bg-teal-100 text-teal-700' },
+    { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', badge: 'bg-amber-100 text-amber-700' },
+    { bg: 'bg-red-50', border: 'border-red-200', text: 'text-red-800', badge: 'bg-red-100 text-red-700' },
+    { bg: 'bg-cyan-50', border: 'border-cyan-200', text: 'text-cyan-800', badge: 'bg-cyan-100 text-cyan-700' },
+    { bg: 'bg-lime-50', border: 'border-lime-200', text: 'text-lime-800', badge: 'bg-lime-100 text-lime-700' },
+];
+const colorMap = {};
+
+function getSubjectColor(matiere) {
+    if (!colorMap[matiere]) {
+        const idx = Object.keys(colorMap).length % subjectColors.length;
+        colorMap[matiere] = subjectColors[idx];
+    }
+    return colorMap[matiere];
+}
+
+async function loadClasses() {
+    try {
+        const data = await getAPI('/classes/classes/', 'page_size=100');
+        const opts = (data.results || []).map(c => `<option value="${c.id}">${escapeHtml(c.nom)}${c.niveau ? ' (' + escapeHtml(c.niveau) + ')' : ''}</option>`).join('');
+        document.getElementById('filter-classe').innerHTML = '<option value="">Sélectionner une classe</option>' + opts;
+        document.getElementById('add-classe').innerHTML = '<option value="">Choisir</option>' + opts;
+    } catch (e) { console.error('loadClasses error:', e); }
+}
+
+async function loadFormOptions() {
+    try {
+        const [matieres, enseignants, creneaux] = await Promise.all([
+            getAPI('/subjects/matieres/', 'page_size=100'),
+            getAPI('/accounts/users/', 'role=enseignant&page_size=100'),
+            getAPI('/timetable/creneaux/', 'page_size=100'),
+        ]);
+        document.getElementById('add-matiere').innerHTML = '<option value="">Choisir</option>' + (matieres.results || []).map(m => `<option value="${m.id}">${escapeHtml(m.nom)}${m.code ? ' (' + escapeHtml(m.code) + ')' : ''}</option>`).join('');
+        document.getElementById('add-enseignant').innerHTML = '<option value="">Choisir</option>' + (enseignants.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name || '')} ${escapeHtml(u.last_name || '')}</option>`).join('');
+        document.getElementById('add-creneau').innerHTML = '<option value="">Choisir</option>' + (creneaux.results || []).map(c => {
+            const jour = c.jour_display || c.jour || '';
+            return `<option value="${c.id}">${escapeHtml(jour)} — ${c.heure_debut || ''}-${c.heure_fin || ''}</option>`;
+        }).join('');
+    } catch (e) { console.error('loadFormOptions error:', e); }
+}
+
+async function loadTimetable() {
+    const classeId = document.getElementById('filter-classe').value;
+    if (!classeId) {
+        document.getElementById('timetable-placeholder').classList.remove('hidden');
+        document.getElementById('timetable-loading').classList.add('hidden');
+        document.getElementById('timetable-empty').classList.add('hidden');
+        document.getElementById('timetable-container').classList.add('hidden');
+        return;
+    }
+
+    document.getElementById('timetable-placeholder').classList.add('hidden');
+    document.getElementById('timetable-empty').classList.add('hidden');
+    document.getElementById('timetable-container').classList.add('hidden');
+    document.getElementById('timetable-loading').classList.remove('hidden');
+
+    try {
+        const data = await getAPI('/timetable/emploi-du-temps/', `classe=${classeId}&page_size=100`);
+        timetableData = data.results || [];
+        document.getElementById('timetable-loading').classList.add('hidden');
+
+        if (timetableData.length === 0) {
+            document.getElementById('timetable-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('timetable-container').classList.remove('hidden');
+            renderTimetable();
+        }
+    } catch (e) {
+        document.getElementById('timetable-loading').classList.add('hidden');
+        showToast("Erreur de chargement de l'emploi du temps", 'error');
+    }
+}
+
+function setActiveDay(day) {
+    activeDay = day;
+    document.querySelectorAll('.day-tab').forEach(btn => {
+        if (btn.dataset.day === day) {
+            btn.className = 'day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-primary-600 text-white';
+        } else {
+            btn.className = 'day-tab px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600 hover:bg-gray-200';
+        }
+    });
+    document.getElementById('filter-day').value = day;
+    renderTimetable();
+}
+
+function filterByDay() {
+    setActiveDay(document.getElementById('filter-day').value);
+}
+
+function renderTimetable() {
+    const search = (document.getElementById('search-input').value || '').toLowerCase();
+    let filtered = timetableData;
+    if (activeDay) {
+        filtered = filtered.filter(e => {
+            const jour = e.creneau_info ? e.creneau_info.jour : '';
+            return jour === activeDay;
+        });
+    }
+    if (search) {
+        filtered = filtered.filter(e =>
+            (e.matiere_nom || '').toLowerCase().includes(search) ||
+            (e.enseignant_nom || '').toLowerCase().includes(search)
+        );
+    }
+
+    const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const grouped = {};
+    days.forEach(d => { grouped[d] = []; });
+    filtered.forEach(e => {
+        const day = e.creneau_info ? e.creneau_info.jour : '';
+        if (grouped[day]) grouped[day].push(e);
+        else grouped[day] = [e];
+    });
+
+    const container = document.getElementById('timetable-days');
+    if (activeDay) {
+        const entries = grouped[activeDay] || [];
+        container.innerHTML = entries.length === 0
+            ? '<p class="text-sm text-gray-400 text-center py-8">Aucun cours ce jour</p>'
+            : renderDaySlots(activeDay, entries);
+    } else {
+        let html = '';
+        days.forEach(day => {
+            if (grouped[day].length > 0) {
+                html += renderDaySlots(day, grouped[day]);
+            }
+        });
+        container.innerHTML = html || '<p class="text-sm text-gray-400 text-center py-8">Aucun cours trouvé</p>';
+    }
+}
+
+function renderDaySlots(day, entries) {
+    entries.sort((a, b) => (a.creneau_info?.ordre || 0) - (b.creneau_info?.ordre || 0));
+    const cards = entries.map(e => {
+        const c = getSubjectColor(e.matiere_nom || '');
+        return `<div class="flex items-stretch gap-4 ${c.bg} border ${c.border} rounded-xl p-4 hover:shadow-md transition-shadow">
+            <div class="flex-shrink-0 text-center min-w-[80px]">
+                <p class="text-lg font-bold ${c.text}">${e.creneau_info?.heure_debut || ''}</p>
+                <p class="text-xs ${c.text} opacity-70">${e.creneau_info?.heure_fin || ''}</p>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${c.badge}">${escapeHtml(e.matiere_code || e.matiere_nom || '')}</span>
+                </div>
+                <h4 class="text-sm font-semibold ${c.text}">${escapeHtml(e.matiere_nom || '-')}</h4>
+                <div class="flex items-center gap-3 mt-1.5 text-xs text-gray-500">
+                    <span class="flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        ${escapeHtml(e.enseignant_nom || '-')}
+                    </span>
+                    ${e.salle ? `<span class="flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                        ${escapeHtml(e.salle)}
+                    </span>` : ''}
+                </div>
+            </div>
+            <button onclick="deleteEntry(${e.id})" class="flex-shrink-0 p-1.5 rounded-lg hover:bg-white/60 text-gray-400 hover:text-red-500 transition-colors" title="Supprimer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+        </div>`;
+    }).join('');
+
+    return `<div>
+        <h3 class="text-sm font-semibold text-gray-600 uppercase tracking-wider mb-3 flex items-center gap-2">
+            <svg class="w-4 h-4 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            ${day}
+            <span class="text-xs font-normal text-gray-400">${entries.length} créneau(x)</span>
+        </h3>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${cards}</div>
+    </div>`;
+}
+
+function openAddModal() {
+    const classeId = document.getElementById('filter-classe').value;
+    if (classeId) document.getElementById('add-classe').value = classeId;
+    document.getElementById('modal-error').classList.add('hidden');
+    document.getElementById('add-modal').classList.remove('hidden');
+}
+
+function closeAddModal() {
+    document.getElementById('add-modal').classList.add('hidden');
+}
+
+async function createEntry(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('add-btn');
+    btn.disabled = true;
+    btn.textContent = 'Enregistrement...';
+    try {
+        await postAPI('/timetable/emploi-du-temps/', {
+            classe: parseInt(document.getElementById('add-classe').value),
+            matiere: parseInt(document.getElementById('add-matiere').value),
+            enseignant: parseInt(document.getElementById('add-enseignant').value),
+            creneau: parseInt(document.getElementById('add-creneau').value),
+            salle: document.getElementById('add-salle').value.trim(),
+            annee_scolaire: document.getElementById('add-annee').value.trim(),
+        });
+        showToast('Créneau ajouté avec succès', 'success');
+        closeAddModal();
+        document.getElementById('add-form').reset();
+        document.getElementById('add-annee').value = '2025-2026';
+        loadTimetable();
+    } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Enregistrer';
+    }
+}
+
+async function deleteEntry(id) {
+    if (!confirm('Supprimer ce créneau ?')) return;
+    try {
+        await deleteAPI(`/timetable/emploi-du-temps/${id}/`);
+        showToast('Créneau supprimé', 'success');
+        loadTimetable();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadClasses(); loadFormOptions(); });
+</script>
+{% endblock %}

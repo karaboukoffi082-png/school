@@ -1,0 +1,401 @@
+{% extends 'base.html' %}
+
+{% block title %}Activités - Smart School ERP{% endblock %}
+{% block page_title %}Activités Scolaires{% endblock %}
+{% block breadcrumb %}<li>/ <span class="text-gray-700">Activités</span></li>{% endblock %}
+
+{% block content %}
+<!-- Toolbar -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="filter-type" onchange="loadActivities()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                <option value="">Tous les types</option>
+            </select>
+            <input type="text" id="search-input" oninput="loadActivities()" placeholder="Rechercher une activité..." class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+            <input type="text" id="search-lieu" oninput="loadActivities()" placeholder="Lieu..." class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+        </div>
+        <button onclick="openActivityModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors whitespace-nowrap">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+            Nouvelle activité
+        </button>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-3 text-center">
+        <p class="text-sm font-bold text-blue-600 mb-0.5" id="stat-sport">0</p>
+        <p class="text-xs text-gray-500">Sport</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-3 text-center">
+        <p class="text-sm font-bold text-purple-600 mb-0.5" id="stat-culture">0</p>
+        <p class="text-xs text-gray-500">Culture</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-3 text-center">
+        <p class="text-sm font-bold text-green-600 mb-0.5" id="stat-sortie">0</p>
+        <p class="text-xs text-gray-500">Sortie</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-3 text-center">
+        <p class="text-sm font-bold text-orange-600 mb-0.5" id="stat-club">0</p>
+        <p class="text-xs text-gray-500">Club</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-3 text-center">
+        <p class="text-sm font-bold text-yellow-600 mb-0.5" id="stat-concours">0</p>
+        <p class="text-xs text-gray-500">Concours</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-3 text-center">
+        <p class="text-sm font-bold text-gray-800 mb-0.5" id="stat-total">0</p>
+        <p class="text-xs text-gray-500">Total</p>
+    </div>
+</div>
+
+<!-- Activity Cards -->
+<div id="activities-loading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center"><div class="spinner mx-auto"></div></div>
+<div id="activities-empty" class="hidden bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
+    <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    <h3 class="text-base font-semibold text-gray-600 mb-1">Aucune activité</h3>
+    <p class="text-sm text-gray-400">Créez une nouvelle activité pour commencer.</p>
+</div>
+<div id="activities-container" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+<div id="activities-pagination" class="mt-4"></div>
+
+<!-- Add Activity Modal -->
+<div id="activity-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Nouvelle activité</h3>
+            <button onclick="closeActivityModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="activity-modal-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="activity-form" onsubmit="createActivity(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Titre <span class="text-red-500">*</span></label>
+                <input type="text" id="new-act-titre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Ex: Tournoi de football">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type <span class="text-red-500">*</span></label>
+                    <select id="new-act-type" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
+                        <option value="">Choisir</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Année scolaire</label>
+                    <input type="text" id="new-act-annee" value="2025-2026" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Date début <span class="text-red-500">*</span></label>
+                    <input type="date" id="new-act-debut" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Date fin <span class="text-red-500">*</span></label>
+                    <input type="date" id="new-act-fin" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Lieu</label>
+                <input type="text" id="new-act-lieu" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Ex: Terrain de sport">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <textarea id="new-act-desc" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none" placeholder="Description de l'activité..."></textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeActivityModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="act-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Créer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Participants Modal -->
+<div id="participants-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Participants</h3>
+            <button onclick="closeParticipantsModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="participants-body" class="p-6">
+            <div class="flex items-center justify-center py-8"><div class="spinner"></div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Participant Modal -->
+<div id="add-participant-modal" class="hidden fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800">Ajouter un participant</h3>
+            <button onclick="closeAddParticipantModal()" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div id="add-participant-error" class="hidden mx-6 mt-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600"></div>
+        <form id="add-participant-form" onsubmit="addParticipant(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Élève <span class="text-red-500">*</span></label>
+                <select id="new-participant-eleve" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none"><option value="">Choisir</option></select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Rôle</label>
+                <input type="text" id="new-participant-role" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none" placeholder="Ex: Participant, Capitaine...">
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeAddParticipantModal()" class="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Annuler</button>
+                <button type="submit" id="participant-btn" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">Ajouter</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentActivityId = null;
+
+const typeConfig = {
+    sport:    { emoji: '\u26BD', color: 'bg-blue-50 border-blue-200', badge: 'bg-blue-100 text-blue-700', label: 'Sport' },
+    culture:  { emoji: '\uD83C\uDFAD', color: 'bg-purple-50 border-purple-200', badge: 'bg-purple-100 text-purple-700', label: 'Culture' },
+    sortie:   { emoji: '\uD83D\uDE8C', color: 'bg-green-50 border-green-200', badge: 'bg-green-100 text-green-700', label: 'Sortie' },
+    club:     { emoji: '\uD83C\uDFC6', color: 'bg-orange-50 border-orange-200', badge: 'bg-orange-100 text-orange-700', label: 'Club' },
+    concours: { emoji: '\uD83D\uDCDD', color: 'bg-yellow-50 border-yellow-200', badge: 'bg-yellow-100 text-yellow-700', label: 'Concours' },
+    autre:    { emoji: '\uD83D\uDCCB', color: 'bg-gray-50 border-gray-200', badge: 'bg-gray-100 text-gray-700', label: 'Autre' },
+};
+
+async function loadActivityTypes() {
+    try {
+        const data = await getAPI('/activities/types/', 'page_size=20');
+        const results = data.results || [];
+        const filterSel = document.getElementById('filter-type');
+        const newSel = document.getElementById('new-act-type');
+        filterSel.innerHTML = '<option value="">Tous les types</option>' + results.map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+        newSel.innerHTML = '<option value="">Choisir</option>' + results.map(t => `<option value="${t.id}">${escapeHtml(t.get_nom_display || t.nom_display || t.nom || t.id)}</option>`).join('');
+    } catch {}
+}
+
+function matchTypeConfig(typeNom) {
+    if (!typeNom) return typeConfig.autre;
+    const key = typeNom.toLowerCase().replace(/é/g, 'e').replace(/è/g, 'e').replace(/ê/g, 'e');
+    for (const [k, v] of Object.entries(typeConfig)) {
+        if (key.includes(k)) return v;
+    }
+    return typeConfig.autre;
+}
+
+async function loadActivities(page = 1) {
+    document.getElementById('activities-loading').classList.remove('hidden');
+    document.getElementById('activities-empty').classList.add('hidden');
+    document.getElementById('activities-container').classList.add('hidden');
+    const type = document.getElementById('filter-type').value;
+    const search = document.getElementById('search-input').value;
+    const lieu = document.getElementById('search-lieu').value;
+    let params = `page=${page}&page_size=12`;
+    if (type) params += `&type=${type}`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+    if (lieu) params += `&lieu=${encodeURIComponent(lieu)}`;
+    try {
+        const data = await getAPI('/activities/activites/', params);
+        document.getElementById('activities-loading').classList.add('hidden');
+        const results = data.results || [];
+        // Update stats from all results on page
+        const typeCounts = { sport: 0, culture: 0, sortie: 0, club: 0, concours: 0 };
+        results.forEach(a => {
+            const tc = matchTypeConfig(a.type_nom);
+            if (typeCounts[Object.keys(typeConfig).find(k => typeConfig[k] === tc)] !== undefined) {
+                typeCounts[Object.keys(typeConfig).find(k => typeConfig[k] === tc)]++;
+            }
+        });
+        Object.entries(typeCounts).forEach(([k, v]) => {
+            const el = document.getElementById(`stat-${k}`);
+            if (el) el.textContent = v;
+        });
+        document.getElementById('stat-total').textContent = data.count || results.length;
+        if (results.length === 0) {
+            document.getElementById('activities-empty').classList.remove('hidden');
+        } else {
+            document.getElementById('activities-container').classList.remove('hidden');
+            document.getElementById('activities-container').innerHTML = results.map(a => {
+                const tc = matchTypeConfig(a.type_nom);
+                const isPast = new Date(a.date_fin) < new Date();
+                return `<div class="bg-white rounded-xl shadow-sm border ${tc.color} overflow-hidden hover:shadow-md transition-shadow ${isPast ? 'opacity-70' : ''}">
+                    <div class="p-4">
+                        <div class="flex items-start justify-between mb-3">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${tc.badge}">${tc.emoji} ${escapeHtml(tc.label)}</span>
+                            ${isPast ? '<span class="text-xs text-gray-400">Passé</span>' : '<span class="text-xs text-green-600 font-medium">À venir</span>'}
+                        </div>
+                        <h4 class="text-sm font-semibold text-gray-800 mb-2 line-clamp-2">${escapeHtml(a.titre)}</h4>
+                        ${a.description ? `<p class="text-xs text-gray-500 mb-3 line-clamp-2">${escapeHtml(a.description)}</p>` : ''}
+                        <div class="space-y-1.5 text-xs text-gray-500">
+                            <div class="flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                ${formatDate(a.date_debut)}${a.date_fin !== a.date_debut ? ' → ' + formatDate(a.date_fin) : ''}
+                            </div>
+                            ${a.lieu ? `<div class="flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                ${escapeHtml(a.lieu)}
+                            </div>` : ''}
+                            ${a.organisateur_nom ? `<div class="flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                ${escapeHtml(a.organisateur_nom)}
+                            </div>` : ''}
+                        </div>
+                        <div class="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
+                            <button onclick="showParticipants(${a.id})" class="text-xs text-primary-600 hover:text-primary-700 font-medium transition-colors">
+                                ${a.participants_count || 0} participant(s)
+                            </button>
+                            <div class="flex items-center gap-2">
+                                <button onclick="deleteActivity(${a.id})" class="text-xs text-red-400 hover:text-red-600 transition-colors">Supprimer</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        renderPagination('activities-pagination', data, 'loadActivities');
+    } catch {
+        document.getElementById('activities-loading').classList.add('hidden');
+        showToast('Erreur de chargement', 'error');
+    }
+}
+
+function openActivityModal() { document.getElementById('activity-modal').classList.remove('hidden'); document.getElementById('activity-modal-error').classList.add('hidden'); }
+function closeActivityModal() { document.getElementById('activity-modal').classList.add('hidden'); }
+
+async function createActivity(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('activity-modal-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('act-btn');
+    btn.disabled = true;
+    try {
+        await postAPI('/activities/activites/', {
+            titre: document.getElementById('new-act-titre').value.trim(),
+            type: parseInt(document.getElementById('new-act-type').value),
+            date_debut: document.getElementById('new-act-debut').value,
+            date_fin: document.getElementById('new-act-fin').value,
+            lieu: document.getElementById('new-act-lieu').value.trim(),
+            description: document.getElementById('new-act-desc').value.trim(),
+            annee_scolaire: document.getElementById('new-act-annee').value.trim(),
+        });
+        showToast('Activité créée avec succès', 'success');
+        closeActivityModal();
+        document.getElementById('activity-form').reset();
+        loadActivities();
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+}
+
+async function deleteActivity(id) {
+    if (!confirm('Supprimer cette activité ?')) return;
+    try { await deleteAPI(`/activities/activites/${id}/`); showToast('Activité supprimée', 'success'); loadActivities(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+
+// ── Participants ───────────────────────────────────
+async function showParticipants(actId) {
+    currentActivityId = actId;
+    document.getElementById('participants-modal').classList.remove('hidden');
+    document.getElementById('participants-body').innerHTML = '<div class="flex items-center justify-center py-8"><div class="spinner"></div></div>';
+    try {
+        const data = await getAPI('/activities/participations/', `activite=${actId}&page_size=100`);
+        const results = data.results || [];
+        if (results.length === 0) {
+            document.getElementById('participants-body').innerHTML = `
+                <div class="text-center py-8">
+                    <p class="text-sm text-gray-400 mb-3">Aucun participant inscrit.</p>
+                    <button onclick="openAddParticipantModal()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                        Ajouter
+                    </button>
+                </div>`;
+        } else {
+            document.getElementById('participants-body').innerHTML = `
+                <div class="flex items-center justify-between mb-4">
+                    <p class="text-sm font-medium text-gray-700">${results.length} participant(s)</p>
+                    <button onclick="openAddParticipantModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary-50 text-primary-700 rounded-lg text-xs font-medium hover:bg-primary-100 transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                        Ajouter
+                    </button>
+                </div>
+                <div class="space-y-2 max-h-80 overflow-y-auto">
+                    ${results.map(p => `<div class="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700">${getInitials(p.eleve_nom || '')}</div>
+                            <div>
+                                <p class="text-sm font-medium text-gray-800">${escapeHtml(p.eleve_nom || '-')}</p>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs text-gray-400">${escapeHtml(p.eleve_matricule || '')}</span>
+                                    ${p.role ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-100 text-primary-700">${escapeHtml(p.role)}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="removeParticipant(${p.id})" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Retirer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>`).join('')}
+                </div>`;
+        }
+    } catch {
+        document.getElementById('participants-body').innerHTML = '<p class="text-sm text-red-500 text-center py-8">Erreur de chargement</p>';
+    }
+}
+
+function closeParticipantsModal() { document.getElementById('participants-modal').classList.add('hidden'); currentActivityId = null; }
+
+async function loadStudentOptions() {
+    try {
+        const data = await getAPI('/accounts/users/', 'role=eleve&page_size=200');
+        document.getElementById('new-participant-eleve').innerHTML = '<option value="">Choisir un élève</option>' +
+            (data.results || []).map(u => `<option value="${u.id}">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)} (${escapeHtml(u.matricule || '')})</option>`).join('');
+    } catch {}
+}
+
+function openAddParticipantModal() {
+    document.getElementById('add-participant-modal').classList.remove('hidden');
+    document.getElementById('add-participant-error').classList.add('hidden');
+    loadStudentOptions();
+}
+function closeAddParticipantModal() { document.getElementById('add-participant-modal').classList.add('hidden'); }
+
+async function addParticipant(e) {
+    e.preventDefault();
+    if (!currentActivityId) return;
+    const errEl = document.getElementById('add-participant-error');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('participant-btn');
+    btn.disabled = true;
+    try {
+        const data = {
+            activite: currentActivityId,
+            eleve: parseInt(document.getElementById('new-participant-eleve').value),
+        };
+        const role = document.getElementById('new-participant-role').value.trim();
+        if (role) data.role = role;
+        await postAPI('/activities/participations/', data);
+        showToast('Participant ajouté', 'success');
+        closeAddParticipantModal();
+        document.getElementById('add-participant-form').reset();
+        showParticipants(currentActivityId);
+    } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+}
+
+async function removeParticipant(id) {
+    if (!confirm('Retirer ce participant ?')) return;
+    try {
+        await deleteAPI(`/activities/participations/${id}/`);
+        showToast('Participant retiré', 'success');
+        if (currentActivityId) showParticipants(currentActivityId);
+    } catch (err) { showToast(err.message, 'error'); }
+}
+
+document.addEventListener('DOMContentLoaded', () => { loadActivityTypes(); loadActivities(); });
+</script>
+{% endblock %}

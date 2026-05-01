@@ -1,0 +1,856 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bulletin de Notes - {{ etablissement.nom }}</title>
+    <style>
+        /* ===== CSS VARIABLES (from template config with fallbacks) ===== */
+        :root {
+            --entete_bg: {{ template.entete_bg|default:"#1e3a8a" }};
+            --entete_text: {{ template.entete_text|default:"#ffffff" }};
+            --accent: {{ template.accent|default:"#2563eb" }};
+            --table_header_bg: {{ template.table_header_bg|default:"#dbeafe" }};
+            --table_header_text: {{ template.table_header_text|default:"#1e3a8a" }};
+            --table_border: {{ template.table_border|default:"#93c5fd" }};
+            --alt_row: {{ template.alt_row|default:"#f0f9ff" }};
+            --footer_bg: {{ template.footer_bg|default:"#1e3a8a" }};
+            --footer_text: {{ template.footer_text|default:"#ffffff" }};
+            --font_size: {{ template.font_size|default:"11pt" }};
+        }
+
+        /* ===== @page PRINT LAYOUT ===== */
+        @page {
+            size: {{ template.orientation|default:"portrait" }};
+            margin: 12mm 15mm 20mm 15mm;
+
+            @bottom-center {
+                content: none;
+            }
+        }
+
+        /* ===== RESET & BASE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "DejaVu Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            font-size: var(--font_size);
+            color: #1f2937;
+            line-height: 1.45;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* ===== PAGE WRAPPER ===== */
+        .page {
+            width: 100%;
+            min-height: 100%;
+            position: relative;
+        }
+
+        /* ===== HEADER BAND ===== */
+        .header-band {
+            background-color: var(--entete_bg);
+            color: var(--entete_text);
+            padding: 10px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header-band::after {
+            content: "";
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background-color: var(--accent);
+        }
+
+        .header-content {
+            display: table;
+            width: 100%;
+        }
+
+        .header-logo-cell {
+            display: table-cell;
+            vertical-align: middle;
+            width: 90px;
+            padding-right: 18px;
+        }
+
+        .header-logo-cell img {
+            width: 80px;
+            height: 80px;
+            object-fit: contain;
+            background: #fff;
+            border-radius: 6px;
+            padding: 4px;
+        }
+
+        .header-info-cell {
+            display: table-cell;
+            vertical-align: middle;
+            padding: 4px 0;
+        }
+
+        .school-name {
+            font-size: 1.55em;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+        }
+
+        .school-slogan {
+            font-size: 0.92em;
+            font-style: italic;
+            opacity: 0.92;
+            margin-bottom: 5px;
+        }
+
+        .school-meta {
+            font-size: 0.82em;
+            opacity: 0.88;
+            line-height: 1.5;
+        }
+
+        .school-meta span {
+            margin-right: 14px;
+        }
+
+        /* ===== BULLETIN TITLE ===== */
+        .bulletin-title {
+            text-align: center;
+            padding: 14px 0 8px 0;
+            position: relative;
+        }
+
+        .bulletin-title h1 {
+            font-size: 1.35em;
+            color: var(--entete_bg);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: bold;
+        }
+
+        .bulletin-title .subtitle {
+            font-size: 0.88em;
+            color: #6b7280;
+            margin-top: 2px;
+            font-style: italic;
+        }
+
+        .bulletin-title .title-line {
+            display: block;
+            width: 50%;
+            margin: 6px auto 0 auto;
+            height: 2.5px;
+            background: linear-gradient(to right, transparent, var(--accent), transparent);
+            border: none;
+        }
+
+        /* ===== INFO SECTIONS ===== */
+        .info-grid {
+            display: table;
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 8px 0;
+            margin: 8px 0;
+        }
+
+        .info-block {
+            display: table-cell;
+            width: 50%;
+            vertical-align: top;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 10px 14px;
+        }
+
+        .info-block-title {
+            font-size: 0.78em;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent);
+            margin-bottom: 6px;
+            padding-bottom: 4px;
+            border-bottom: 2px solid var(--accent);
+        }
+
+        .info-row {
+            display: table;
+            width: 100%;
+            padding: 2px 0;
+        }
+
+        .info-label {
+            display: table-cell;
+            width: 38%;
+            font-weight: 600;
+            color: #374151;
+            font-size: 0.92em;
+            padding: 2px 0;
+        }
+
+        .info-value {
+            display: table-cell;
+            width: 62%;
+            color: #111827;
+            font-size: 0.92em;
+            padding: 2px 0;
+        }
+
+        /* ===== GRADES TABLE ===== */
+        .grades-section {
+            margin: 12px 0;
+        }
+
+        .grades-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88em;
+        }
+
+        .grades-table thead th {
+            background-color: var(--table_header_bg);
+            color: var(--table_header_text);
+            font-weight: bold;
+            font-size: 0.88em;
+            padding: 7px 5px;
+            text-align: center;
+            border: 1px solid var(--table_border);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .grades-table thead th:first-child {
+            border-top-left-radius: 6px;
+        }
+
+        .grades-table thead th:last-child {
+            border-top-right-radius: 6px;
+        }
+
+        .grades-table tbody td {
+            padding: 5px 5px;
+            text-align: center;
+            border: 1px solid var(--table_border);
+            font-size: 0.92em;
+        }
+
+        .grades-table tbody tr:nth-child(even) {
+            background-color: var(--alt_row);
+        }
+
+        .grades-table tbody tr:nth-child(odd) {
+            background-color: #ffffff;
+        }
+
+        .grades-table tbody tr:hover {
+            background-color: #e0edff;
+        }
+
+        .grades-table tbody td.matiere-cell {
+            text-align: left;
+            font-weight: 600;
+            padding-left: 8px;
+            color: #1f2937;
+        }
+
+        .grades-table tbody td.enseignant-cell {
+            text-align: left;
+            font-size: 0.88em;
+            color: #4b5563;
+        }
+
+        .grades-table tbody td.appreciation-cell {
+            text-align: left;
+            font-size: 0.82em;
+            font-style: italic;
+            color: #374151;
+            padding-left: 6px;
+        }
+
+        .grades-table tbody td.note-cell {
+            font-weight: bold;
+            font-size: 1.02em;
+            color: #111827;
+        }
+
+        /* Color-coded grades */
+        .grade-excellent {
+            color: #059669;
+            font-weight: bold;
+        }
+
+        .grade-good {
+            color: #2563eb;
+            font-weight: bold;
+        }
+
+        .grade-average {
+            color: #d97706;
+            font-weight: bold;
+        }
+
+        .grade-poor {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        /* Summary row */
+        .grades-table tfoot td {
+            background-color: var(--table_header_bg);
+            color: var(--table_header_text);
+            font-weight: bold;
+            padding: 8px 5px;
+            text-align: center;
+            border: 1px solid var(--table_border);
+            font-size: 0.92em;
+        }
+
+        .grades-table tfoot td:first-child {
+            border-bottom-left-radius: 6px;
+        }
+
+        .grades-table tfoot td:last-child {
+            border-bottom-right-radius: 6px;
+        }
+
+        .grades-table tfoot td.summary-label {
+            text-align: right;
+            padding-right: 10px;
+            font-size: 0.88em;
+        }
+
+        .moyenne-generale-highlight {
+            font-size: 1.15em;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        /* ===== RANK & MENTION ===== */
+        .rank-mention-section {
+            display: table;
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 10px 0;
+            margin: 10px 0;
+        }
+
+        .rank-box, .mention-box, .effectif-box {
+            display: table-cell;
+            width: 33.33%;
+            vertical-align: top;
+            text-align: center;
+            background: #f9fafb;
+            border: 2px solid var(--table_border);
+            border-radius: 8px;
+            padding: 10px 8px;
+        }
+
+        .rank-box .value, .mention-box .value, .effectif-box .value {
+            font-size: 1.6em;
+            font-weight: bold;
+            color: var(--accent);
+            line-height: 1.3;
+        }
+
+        .rank-box .label, .mention-box .label, .effectif-box .label {
+            font-size: 0.78em;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #6b7280;
+            margin-top: 3px;
+        }
+
+        /* ===== DECISION / APPRECIATION / CONSEIL ===== */
+        .section-block {
+            margin: 8px 0;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .section-block-header {
+            background-color: var(--entete_bg);
+            color: var(--entete_text);
+            font-size: 0.85em;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 6px 14px;
+        }
+
+        .section-block-body {
+            padding: 8px 14px;
+            font-size: 0.95em;
+            color: #1f2937;
+            line-height: 1.5;
+        }
+
+        .decision-text {
+            font-weight: bold;
+            font-size: 1.1em;
+            text-align: center;
+            padding: 4px 0;
+        }
+
+        .decision-favorable {
+            color: #059669;
+        }
+
+        .decision-defavorable {
+            color: #dc2626;
+        }
+
+        /* ===== SIGNATURE SECTION ===== */
+        .signature-section {
+            margin: 18px 0 8px 0;
+            display: table;
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 20px 0;
+        }
+
+        .signature-block {
+            display: table-cell;
+            width: 33.33%;
+            vertical-align: top;
+            text-align: center;
+            padding-top: 10px;
+        }
+
+        .signature-label {
+            font-size: 0.85em;
+            font-weight: 600;
+            color: #374151;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 40px;
+        }
+
+        .signature-name {
+            font-size: 0.9em;
+            font-weight: bold;
+            color: var(--entete_bg);
+            border-top: 1px solid #9ca3af;
+            padding-top: 5px;
+            margin-top: 0;
+            display: inline-block;
+            min-width: 140px;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--footer_bg);
+            color: var(--footer_text);
+            padding: 6px 15mm;
+            font-size: 0.78em;
+        }
+
+        .footer-content {
+            display: table;
+            width: 100%;
+        }
+
+        .footer-left {
+            display: table-cell;
+            vertical-align: middle;
+            width: 40%;
+        }
+
+        .footer-center {
+            display: table-cell;
+            vertical-align: middle;
+            text-align: center;
+            width: 30%;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .footer-right {
+            display: table-cell;
+            vertical-align: middle;
+            text-align: right;
+            width: 30%;
+        }
+
+        .footer-top-line {
+            height: 3px;
+            background-color: var(--accent);
+            margin-bottom: 4px;
+        }
+
+        /* ===== WATERMARK ===== */
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-35deg);
+            font-size: 4em;
+            font-weight: bold;
+            color: rgba(0, 0, 0, 0.04);
+            text-transform: uppercase;
+            letter-spacing: 10px;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* ===== SEPARATOR ===== */
+        .section-separator {
+            border: none;
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--table_border), transparent);
+            margin: 10px 0;
+        }
+
+        /* ===== BADGE ===== */
+        .badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.82em;
+            font-weight: bold;
+        }
+
+        .badge-blue {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+
+        .badge-green {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+
+        /* ===== SPACER ===== */
+        .spacer-10 { height: 10px; }
+        .spacer-15 { height: 15px; }
+        .spacer-20 { height: 20px; }
+
+        /* ===== PRINT HELPERS ===== */
+        .no-break {
+            page-break-inside: avoid;
+        }
+
+        .break-before {
+            page-break-before: always;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Watermark -->
+<div class="watermark">{{ etablissement.nom }}</div>
+
+<div class="page">
+
+    <!-- ============================== HEADER ============================== -->
+    <div class="header-band">
+        <div class="header-content">
+            {% if show_logo and etablissement.logo_url %}
+            <div class="header-logo-cell">
+                <img src="{{ etablissement.logo_url }}" alt="Logo {{ etablissement.nom }}">
+            </div>
+            {% endif %}
+            <div class="header-info-cell">
+                <div class="school-name">{{ etablissement.nom }}</div>
+                {% if etablissement.slogan %}
+                <div class="school-slogan">« {{ etablissement.slogan }} »</div>
+                {% endif %}
+                <div class="school-meta">
+                    {% if etablissement.adresse %}<span>{{ etablissement.adresse }}</span>{% endif %}
+                    {% if etablissement.ville %}<span>{{ etablissement.ville }}{% if etablissement.pays %}, {{ etablissement.pays }}{% endif %}</span>{% endif %}
+                    {% if etablissement.bp %}<span>BP: {{ etablissement.bp }}</span>{% endif %}
+                </div>
+                <div class="school-meta">
+                    {% if etablissement.telephone %}<span>Tél: {{ etablissement.telephone }}</span>{% endif %}
+                    {% if etablissement.email %}<span>{{ etablissement.email }}</span>{% endif %}
+                    {% if etablissement.ifu %}<span>IFU: {{ etablissement.ifu }}</span>{% endif %}
+                    {% if etablissement.rccm %}<span>RCCM: {{ etablissement.rccm }}</span>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================== TITLE ============================== -->
+    <div class="bulletin-title">
+        <h1>Bulletin de Notes</h1>
+        <div class="subtitle">
+            {% if bulletin.type %}{{ bulletin.type }}{% else %}Période{% endif %}
+            &mdash;
+            {% if bulletin.periode %}{{ bulletin.periode }}{% endif %}
+            {% if bulletin.annee_scolaire %}&bull; Année scolaire {{ bulletin.annee_scolaire }}{% endif %}
+        </div>
+        <hr class="title-line">
+    </div>
+
+    <!-- ============================== STUDENT & PERIOD INFO ============================== -->
+    <div class="info-grid">
+        <!-- Student Info -->
+        <div class="info-block">
+            <div class="info-block-title">Identité de l'élève</div>
+            <div class="info-row">
+                <div class="info-label">Nom & Prénom :</div>
+                <div class="info-value"><strong>{{ bulletin.eleve }}</strong></div>
+            </div>
+            {% if bulletin.eleve.matricule %}
+            <div class="info-row">
+                <div class="info-label">Matricule :</div>
+                <div class="info-value">{{ bulletin.eleve.matricule }}</div>
+            </div>
+            {% endif %}
+            {% if bulletin.eleve.date_naissance %}
+            <div class="info-row">
+                <div class="info-label">Date de naiss. :</div>
+                <div class="info-value">{{ bulletin.eleve.date_naissance|date:"d/m/Y" }}</div>
+            </div>
+            {% endif %}
+            {% if bulletin.eleve.nationalite %}
+            <div class="info-row">
+                <div class="info-label">Nationalité :</div>
+                <div class="info-value">{{ bulletin.eleve.nationalite }}</div>
+            </div>
+            {% endif %}
+            {% if bulletin.eleve.sexe %}
+            <div class="info-row">
+                <div class="info-label">Sexe :</div>
+                <div class="info-value">{{ bulletin.eleve.get_sexe_display|default:bulletin.eleve.sexe }}</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Period & Class Info -->
+        <div class="info-block">
+            <div class="info-block-title">Informations scolaires</div>
+            <div class="info-row">
+                <div class="info-label">Classe :</div>
+                <div class="info-value"><strong>{{ bulletin.classe }}</strong></div>
+            </div>
+            {% if bulletin.periode %}
+            <div class="info-row">
+                <div class="info-label">Période :</div>
+                <div class="info-value">{{ bulletin.periode }}</div>
+            </div>
+            {% endif %}
+            {% if bulletin.annee_scolaire %}
+            <div class="info-row">
+                <div class="info-label">Année scolaire :</div>
+                <div class="info-value">{{ bulletin.annee_scolaire }}</div>
+            </div>
+            {% endif %}
+            {% if bulletin.effectif_classe %}
+            <div class="info-row">
+                <div class="info-label">Effectif classe :</div>
+                <div class="info-value">{{ bulletin.effectif_classe }} élèves</div>
+            </div>
+            {% endif %}
+            {% if bulletin.date_emission %}
+            <div class="info-row">
+                <div class="info-label">Date d'émission :</div>
+                <div class="info-value">{{ bulletin.date_emission|date:"d/m/Y" }}</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ============================== GRADES TABLE ============================== -->
+    <div class="grades-section no-break">
+        <table class="grades-table">
+            <thead>
+                <tr>
+                    <th style="width: 4%;">#</th>
+                    <th style="width: 20%; text-align: left;">Matière</th>
+                    <th style="width: 15%; text-align: left;">Enseignant</th>
+                    <th style="width: 9%;">Note/{{ details.0.note_max|default:"20" }}</th>
+                    {% if show_moyenne_classe %}
+                    <th style="width: 9%;">Moy.Cl.</th>
+                    <th style="width: 7%;">Min</th>
+                    <th style="width: 7%;">Max</th>
+                    {% endif %}
+                    <th style="width: 6%;">Coeff</th>
+                    <th style="width: 9%;">N&times;C</th>
+                    {% if show_appreciation %}
+                    <th style="width: 14%; text-align: left;">Appréciation</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for detail in details %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="matiere-cell">{{ detail.matiere }}</td>
+                    <td class="enseignant-cell">{{ detail.enseignant }}</td>
+                    <td class="note-cell
+                        {% if detail.note >= 16 %}grade-excellent
+                        {% elif detail.note >= 14 %}grade-good
+                        {% elif detail.note >= 10 %}grade-average
+                        {% elif detail.note < 10 and detail.note is not None %}grade-poor
+                        {% endif %}">
+                        {% if detail.note is not None %}{{ detail.note|floatformat:2 }}{% else %}&mdash;{% endif %}
+                    </td>
+                    {% if show_moyenne_classe %}
+                    <td>{{ detail.moyenne_classe|floatformat:2|default:"&mdash;" }}</td>
+                    <td>{{ detail.moyenne_min|floatformat:2|default:"&mdash;" }}</td>
+                    <td>{{ detail.moyenne_max|floatformat:2|default:"&mdash;" }}</td>
+                    {% endif %}
+                    <td>{{ detail.coefficient|default:"1" }}</td>
+                    <td>{{ detail.note_coefficientnee|floatformat:2|default:"&mdash;" }}</td>
+                    {% if show_appreciation %}
+                    <td class="appreciation-cell">{{ detail.appreciation|default:"" }}</td>
+                    {% endif %}
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" style="text-align: center; color: #9ca3af; padding: 20px; font-style: italic;">
+                        Aucune note enregistrée pour cette période
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            {% if details %}
+            <tfoot>
+                <tr>
+                    <td colspan="{% if show_moyenne_classe and show_appreciation %}7{% elif show_moyenne_classe or show_appreciation %}6{% else %}5{% endif %}" class="summary-label">
+                        Totaux &amp; Moyennes
+                    </td>
+                    <td>
+                        <strong>{{ details|length }}</strong>
+                    </td>
+                    <td>
+                        <strong>{{ details|sum_attribute:"coefficient"|floatformat:0 }}</strong>
+                    </td>
+                    <td class="moyenne-generale-highlight">
+                        {% if details %}
+                            {{ bulletin.moyenne_generale|floatformat:2 }}
+                        {% endif %}
+                    </td>
+                    {% if show_appreciation %}
+                    <td></td>
+                    {% endif %}
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+
+    <!-- ============================== RANK, MENTION, EFFECTIF ============================== -->
+    {% if show_rang %}
+    <div class="rank-mention-section no-break">
+        <div class="rank-box">
+            <div class="value">{{ bulletin.rang|default:"&mdash;" }}<sup style="font-size:0.5em;">{% if bulletin.rang %}e{% endif %}</sup></div>
+            <div class="label">Rang dans la classe</div>
+        </div>
+        <div class="mention-box">
+            <div class="value">{{ bulletin.mention|default:"&mdash;" }}</div>
+            <div class="label">Mention</div>
+        </div>
+        {% if bulletin.effectif_classe %}
+        <div class="effectif-box">
+            <div class="value">{{ bulletin.effectif_classe }}</div>
+            <div class="label">Effectif de la classe</div>
+        </div>
+        {% else %}
+        <div class="effectif-box">
+            <div class="value">&mdash;</div>
+            <div class="label">Effectif de la classe</div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <hr class="section-separator">
+
+    <!-- ============================== DECISION DU CONSEIL ============================== -->
+    {% if bulletin.decision_conseil %}
+    <div class="section-block no-break">
+        <div class="section-block-header">Décision du Conseil de Classe</div>
+        <div class="section-block-body">
+            <div class="decision-text {% if ' Passage' in bulletin.decision_conseil or 'Admis' in bulletin.decision_conseil or 'Excellent' in bulletin.decision_conseil or 'Félicitations' in bulletin.decision_conseil %}decision-favorable{% elif 'Redouble' in bulletin.decision_conseil or 'Exclu' in bulletin.decision_conseil %}decision-defavorable{% endif %}">
+                {{ bulletin.decision_conseil }}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ============================== APPRÉCIATION GÉNÉRALE ============================== -->
+    {% if show_appreciation and bulletin.appreciation_generale %}
+    <div class="section-block no-break">
+        <div class="section-block-header">Appréciation Générale</div>
+        <div class="section-block-body">
+            {{ bulletin.appreciation_generale }}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ============================== CONSEIL DE CLASSE ============================== -->
+    {% if show_conseil_classe and bulletin.conseil_classe %}
+    <div class="section-block no-break">
+        <div class="section-block-header">Observations du Conseil de Classe</div>
+        <div class="section-block-body">
+            {{ bulletin.conseil_classe }}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ============================== SIGNATURES ============================== -->
+    {% if show_signature %}
+    <div class="signature-section no-break">
+        <div class="signature-block">
+            <div class="signature-label">Le Professeur Principal</div>
+            <div class="signature-name">{% if etablissement.directeur_nom %}{{ etablissement.directeur_nom }}{% else %}&nbsp;{% endif %}</div>
+        </div>
+        <div class="signature-block">
+            <div class="signature-label">Le Censeur</div>
+            <div class="signature-name">{% if etablissement.censeur_nom %}{{ etablissement.censeur_nom }}{% else %}&nbsp;{% endif %}</div>
+        </div>
+        <div class="signature-block">
+            <div class="signature-label">Le Directeur</div>
+            <div class="signature-name">{% if etablissement.directeur_nom %}{{ etablissement.directeur_nom }}{% else %}&nbsp;{% endif %}</div>
+            {% if bulletin.signature_direction %}
+            <div style="margin-top: 20px;">
+                <img src="{{ bulletin.signature_direction }}" alt="Signature" style="max-width: 140px; max-height: 60px;">
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="spacer-15"></div>
+
+    <!-- ============================== FOOTER ============================== -->
+    <div style="margin-top: 20px;">
+        <div class="footer-top-line" style="height: 3px; background-color: var(--accent); margin-bottom: 6px;"></div>
+        <div style="display: table; width: 100%; font-size: 0.78em; color: #6b7280; padding: 4px 0;">
+            <div style="display: table-cell; width: 40%; vertical-align: middle;">
+                {% if etablissement.nom %}{{ etablissement.nom }}{% endif %}
+                {% if etablissement.telephone %} &bull; {{ etablissement.telephone }}{% endif %}
+            </div>
+            <div style="display: table-cell; width: 30%; vertical-align: middle; text-align: center;">
+                {% if bulletin.date_emission %}Imprimé le {{ bulletin.date_emission|date:"d/m/Y à H:i" }}{% endif %}
+            </div>
+            <div style="display: table-cell; width: 30%; vertical-align: middle; text-align: right;">
+                Page <span class="page"></span> / <span class="pages"></span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>

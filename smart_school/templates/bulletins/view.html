@@ -1,0 +1,473 @@
+{% extends 'base.html' %}
+
+{% block title %}Bulletin - Smart School ERP{% endblock %}
+{% block page_title %}Détail du Bulletin{% endblock %}
+{% block breadcrumb %}<li>/ <a href="/bulletins/" class="hover:text-primary-600">Bulletins</a> / <span class="text-gray-700" id="breadcrumb">Chargement...</span></li>{% endblock %}
+
+{% block extra_head %}
+<style>
+@media print {
+    body { background: white !important; }
+    .no-print { display: none !important; }
+    .print-container { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+    .print-container * { color-adjust: exact; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @page { margin: 10mm; size: A4; }
+    #sidebar, header, footer, #toast-container { display: none !important; }
+    main { padding: 0 !important; margin: 0 !important; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Back + Actions Bar -->
+<div class="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+    <a href="/bulletins/" class="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary-600 transition-colors group">
+        <svg class="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        Retour aux bulletins
+    </a>
+    <div class="flex items-center gap-2">
+        <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            Imprimer
+        </button>
+        <a href="" id="pdf-link" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            Télécharger PDF
+        </a>
+        <button id="btn-sign" onclick="signBulletin()" class="hidden inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            Signer
+        </button>
+    </div>
+</div>
+
+<!-- Loading -->
+<div id="loading" class="text-center py-12"><div class="spinner mx-auto mb-4"></div><p class="text-sm text-gray-400">Chargement du bulletin...</p></div>
+
+<!-- Main Content -->
+<div id="content" class="hidden">
+
+    <!-- Bulletin Header -->
+    <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-6">
+        <div id="header-strip" class="px-6 py-5 flex flex-col sm:flex-row items-center gap-4" style="background:#1e40af;color:#ffffff;">
+            <div id="header-logo" class="w-16 h-16 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                <svg class="w-8 h-8 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            </div>
+            <div class="flex-1 text-center sm:text-left">
+                <h1 class="text-xl font-bold" id="school-name">Mon Établissement</h1>
+                <p class="text-sm opacity-80" id="school-slogan">Devise de l'école</p>
+            </div>
+            <div class="flex flex-col items-center sm:items-end gap-2 flex-shrink-0">
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-white/20" id="badge-periode">-</span>
+                <span class="px-3 py-1 rounded-full text-xs font-medium bg-white/20" id="badge-annee">-</span>
+            </div>
+        </div>
+        <div class="px-6 py-4 border-b border-gray-100 flex flex-col lg:flex-row gap-4">
+            <div class="flex items-center gap-4 flex-1">
+                <div class="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center text-lg font-bold text-primary-700 flex-shrink-0" id="student-avatar">U</div>
+                <div>
+                    <h2 class="text-lg font-bold text-gray-800" id="student-name">-</h2>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500">
+                        <span id="student-matricule">-</span>
+                        <span>•</span>
+                        <span id="student-class">-</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-6 flex-shrink-0">
+                <div class="text-center">
+                    <p class="text-3xl font-extrabold" id="display-moyenne" style="color:#1e40af;">-</p>
+                    <p class="text-xs text-gray-500 font-medium">Moyenne</p>
+                </div>
+                <div class="w-px h-10 bg-gray-200"></div>
+                <div class="text-center">
+                    <p class="text-3xl font-extrabold text-gray-800" id="display-rang">-</p>
+                    <p class="text-xs text-gray-500 font-medium">Rang</p>
+                </div>
+                <div class="w-px h-10 bg-gray-200"></div>
+                <div class="text-center">
+                    <span class="inline-block px-4 py-1.5 rounded-full text-sm font-bold" id="display-mention" style="background:#d1fae5;color:#047857;">-</span>
+                    <p class="text-xs text-gray-500 font-medium mt-1">Mention</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- Main Column -->
+        <div class="lg:col-span-3 space-y-6">
+            <!-- Grades Table -->
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    <h3 class="text-base font-semibold text-gray-800">Détail des notes</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full" id="grades-table">
+                        <thead id="grades-thead">
+                            <tr>
+                                <th class="px-3 py-3 text-center text-xs font-semibold uppercase w-10">#</th>
+                                <th class="px-3 py-3 text-left text-xs font-semibold uppercase">Matière</th>
+                                <th class="px-3 py-3 text-left text-xs font-semibold uppercase">Enseignant</th>
+                                <th class="px-3 py-3 text-center text-xs font-semibold uppercase">Note/20</th>
+                                <th class="px-3 py-3 text-center text-xs font-semibold uppercase">Moy.Cl.</th>
+                                <th class="px-3 py-3 text-center text-xs font-semibold uppercase">Min</th>
+                                <th class="px-3 py-3 text-center text-xs font-semibold uppercase">Max</th>
+                                <th class="px-3 py-3 text-center text-xs font-semibold uppercase">Coeff</th>
+                                <th class="px-3 py-3 text-center text-xs font-semibold uppercase">N×C</th>
+                                <th class="px-3 py-3 text-left text-xs font-semibold uppercase">Appréciation</th>
+                            </tr>
+                        </thead>
+                        <tbody id="details-tbody"></tbody>
+                        <tfoot id="grades-tfoot">
+                            <tr class="font-bold bg-gray-50">
+                                <td colspan="4" class="px-3 py-3 text-sm text-right">Totaux :</td>
+                                <td class="px-3 py-3 text-center text-sm" id="total-moy"></td>
+                                <td colspan="3"></td>
+                                <td class="px-3 py-3 text-center text-sm" id="total-coeff"></td>
+                                <td class="px-3 py-3 text-center text-sm" id="total-nc"></td>
+                                <td></td>
+                            </tr>
+                            <tr class="font-extrabold border-t-2 border-gray-300">
+                                <td colspan="4" class="px-3 py-3.5 text-sm text-right">Moyenne Pondérée :</td>
+                                <td colspan="2" class="px-3 py-3.5 text-center text-base" id="moyenne-ponderee"></td>
+                                <td colspan="5"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Rank & Mention -->
+            <div class="print-container grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+                    <div class="w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center" style="background:#dbeafe;">
+                        <svg class="w-8 h-8" style="color:#1e40af;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                    </div>
+                    <p class="text-xs text-gray-500 font-medium mb-1">Rang dans la classe</p>
+                    <p class="text-3xl font-extrabold text-gray-800" id="big-rank">-</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+                    <div class="w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center" style="background:#d1fae5;">
+                        <svg class="w-8 h-8" style="color:#059669;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                    </div>
+                    <p class="text-xs text-gray-500 font-medium mb-1">Mention</p>
+                    <p class="text-xl font-extrabold" id="big-mention" style="color:#047857;">-</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 text-center">
+                    <div class="w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center" style="background:#fef3c7;">
+                        <svg class="w-8 h-8" style="color:#d97706;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+                    </div>
+                    <p class="text-xs text-gray-500 font-medium mb-1">Appréciation</p>
+                    <p class="text-xl font-extrabold" id="big-appreciation" style="color:#d97706;">-</p>
+                </div>
+            </div>
+
+            <!-- Decision Conseil -->
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <div class="flex items-center gap-2 mb-3">
+                    <svg class="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <h3 class="text-base font-semibold text-gray-800">Décision du conseil de classe</h3>
+                </div>
+                <div class="px-4 py-3 rounded-lg bg-gray-50 border border-gray-200">
+                    <p class="text-sm text-gray-700 font-medium" id="decision-text">-</p>
+                </div>
+            </div>
+
+            <!-- Appreciation -->
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <div class="flex items-center gap-2 mb-3">
+                    <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <h3 class="text-base font-semibold text-gray-800">Appréciation générale</h3>
+                </div>
+                <p class="text-sm text-gray-600 leading-relaxed" id="appreciation-text">-</p>
+            </div>
+
+            <!-- Conseil de classe -->
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <div class="flex items-center gap-2 mb-3">
+                    <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <h3 class="text-base font-semibold text-gray-800">Conseil de classe</h3>
+                </div>
+                <p class="text-sm text-gray-600 leading-relaxed" id="conseil-text">-</p>
+            </div>
+
+            <!-- Signature Zone -->
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                    <h3 class="text-base font-semibold text-gray-800">Signatures</h3>
+                </div>
+                <div id="signature-zone" class="p-6 grid grid-cols-1 sm:grid-cols-3 gap-8">
+                    <div class="text-center">
+                        <p class="text-sm font-semibold text-gray-700 mb-1">Professeur Principal</p>
+                        <p class="text-xs text-gray-400 mb-6" id="sig-prof">_________________</p>
+                        <div class="w-32 h-0.5 bg-gray-300 mx-auto"></div>
+                        <p class="text-xs text-gray-500 mt-1 font-medium">Le Professeur Principal</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-sm font-semibold text-gray-700 mb-1">Censeur</p>
+                        <p class="text-xs text-gray-400 mb-6" id="sig-censeur">_________________</p>
+                        <div class="w-32 h-0.5 bg-gray-300 mx-auto"></div>
+                        <p class="text-xs text-gray-500 mt-1 font-medium">Le Censeur</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-sm font-semibold text-gray-700 mb-1">Directeur</p>
+                        <p class="text-xs text-gray-400 mb-6" id="sig-directeur">_________________</p>
+                        <div class="w-32 h-0.5 bg-gray-300 mx-auto"></div>
+                        <p class="text-xs text-gray-500 mt-1 font-medium">Le Directeur</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Student Info Sidebar -->
+        <div class="lg:col-span-1 space-y-6">
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-100">
+                    <h3 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        Informations de l'élève
+                    </h3>
+                </div>
+                <div class="p-5">
+                    <div class="flex justify-center mb-4">
+                        <div class="w-20 h-20 rounded-2xl bg-primary-100 flex items-center justify-center text-2xl font-bold text-primary-700" id="info-avatar">U</div>
+                    </div>
+                    <div class="space-y-3">
+                        <div><p class="text-xs text-gray-400 uppercase font-semibold tracking-wider">Nom complet</p><p class="text-sm font-medium text-gray-800 mt-0.5" id="info-name">-</p></div>
+                        <div><p class="text-xs text-gray-400 uppercase font-semibold tracking-wider">Matricule</p><p class="text-sm font-medium text-gray-800 mt-0.5" id="info-matricule">-</p></div>
+                        <div><p class="text-xs text-gray-400 uppercase font-semibold tracking-wider">Date de naissance</p><p class="text-sm font-medium text-gray-800 mt-0.5" id="info-dob">-</p></div>
+                        <div><p class="text-xs text-gray-400 uppercase font-semibold tracking-wider">Sexe</p><p class="text-sm font-medium text-gray-800 mt-0.5" id="info-sex">-</p></div>
+                        <div><p class="text-xs text-gray-400 uppercase font-semibold tracking-wider">Classe</p><p class="text-sm font-medium text-gray-800 mt-0.5" id="info-class">-</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                <h4 class="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2m0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    Statistiques
+                </h4>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between"><span class="text-xs text-gray-500">Meilleure note</span><span class="text-sm font-bold text-green-700" id="stat-max-note">-</span></div>
+                    <div class="w-full bg-gray-100 rounded-full h-1.5"><div id="bar-max" class="bg-green-500 h-1.5 rounded-full" style="width:0%"></div></div>
+                    <div class="flex items-center justify-between"><span class="text-xs text-gray-500">Note la plus basse</span><span class="text-sm font-bold text-red-700" id="stat-min-note">-</span></div>
+                    <div class="w-full bg-gray-100 rounded-full h-1.5"><div id="bar-min" class="bg-red-500 h-1.5 rounded-full" style="width:0%"></div></div>
+                    <div class="flex items-center justify-between"><span class="text-xs text-gray-500">Moy. classe</span><span class="text-sm font-bold text-blue-700" id="stat-avg-class">-</span></div>
+                    <div class="w-full bg-gray-100 rounded-full h-1.5"><div id="bar-avg" class="bg-blue-500 h-1.5 rounded-full" style="width:0%"></div></div>
+                    <div class="flex items-center justify-between"><span class="text-xs text-gray-500">Total coefficients</span><span class="text-sm font-bold text-gray-800" id="stat-total-coeff">-</span></div>
+                    <div class="flex items-center justify-between"><span class="text-xs text-gray-500">Au dessus de 10</span><span class="text-sm font-bold text-green-700" id="stat-above-10">-</span></div>
+                    <div class="flex items-center justify-between"><span class="text-xs text-gray-500">En dessous de 10</span><span class="text-sm font-bold text-red-700" id="stat-below-10">-</span></div>
+                </div>
+            </div>
+
+            <!-- Signature Status -->
+            <div class="print-container bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                <div class="flex items-center gap-3">
+                    <div id="sign-status-icon" class="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-gray-800" id="sign-status-text">Non signé</p>
+                        <p class="text-xs text-gray-400" id="sign-status-date">-</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let bulletinId = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const id = pathParts[pathParts.length - 1];
+    if (!id || isNaN(id)) {
+        document.getElementById('loading').innerHTML = '<p class="text-red-500 font-medium">ID de bulletin invalide</p>';
+        return;
+    }
+    bulletinId = id;
+
+    try {
+        const b = await getAPI(`/bulletins/bulletins/${id}/`);
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('content').classList.remove('hidden');
+
+        // Apply template colors
+        applyTemplateColors(b.template_data);
+
+        // PDF link
+        document.getElementById('pdf-link').href = `/api/v1/bulletins/bulletins/${id}/pdf/`;
+
+        // Breadcrumb
+        document.getElementById('breadcrumb').textContent = b.eleve_nom || '-';
+
+        // Header info
+        document.getElementById('student-name').textContent = b.eleve_nom || '-';
+        document.getElementById('student-matricule').textContent = b.eleve_matricule || '';
+        document.getElementById('student-class').textContent = b.classe_nom || '-';
+        document.getElementById('badge-periode').textContent = b.periode || '-';
+        document.getElementById('badge-annee').textContent = b.annee_scolaire || '-';
+
+        const avg = parseFloat(b.moyenne_generale || 0);
+        document.getElementById('display-moyenne').textContent = b.moyenne_generale || '-';
+        document.getElementById('display-rang').textContent = b.rang ? b.rang + 'e' : '-';
+        document.getElementById('big-rank').textContent = b.rang ? b.rang + 'e' : '-';
+
+        const initial = getInitials(b.eleve_nom || 'U');
+        document.getElementById('student-avatar').textContent = initial;
+        document.getElementById('info-avatar').textContent = initial;
+
+        // Mention with color
+        const mentionEl = document.getElementById('display-mention');
+        const bigMentionEl = document.getElementById('big-mention');
+        mentionEl.textContent = b.mention || '-';
+        bigMentionEl.textContent = b.mention || '-';
+        const mentionStyles = {
+            'Félicitations': { bg: '#d1fae5', color: '#047857' },
+            "Tableau d'honneur": { bg: '#fef3c7', color: '#b45309' },
+            'Compliments': { bg: '#dbeafe', color: '#1e40af' },
+            'Encouragement': { bg: '#cffafe', color: '#0e7490' },
+            'Avertissement': { bg: '#ffedd5', color: '#c2410c' },
+            'Blâme': { bg: '#fee2e2', color: '#dc2626' },
+        };
+        const ms = mentionStyles[b.mention] || { bg: '#f3f4f6', color: '#4b5563' };
+        mentionEl.style.background = ms.bg;
+        mentionEl.style.color = ms.color;
+        bigMentionEl.style.color = ms.color;
+
+        // Decision & Appreciation
+        document.getElementById('decision-text').textContent = b.decision_conseil || 'Aucune décision enregistrée';
+        document.getElementById('appreciation-text').textContent = b.appreciation_generale || 'Aucune appréciation';
+        const globalAppreciation = avg >= 16 ? 'Excellent' : avg >= 14 ? 'Très Bien' : avg >= 12 ? 'Bien' : avg >= 10 ? 'Assez Bien' : avg >= 8 ? 'Insuffisant' : 'Très Insuffisant';
+        document.getElementById('big-appreciation').textContent = globalAppreciation;
+        document.getElementById('conseil-text').textContent = b.conseil_classe || 'Aucune observation du conseil de classe';
+
+        // Signature status
+        if (b.signature_direction) {
+            document.getElementById('sign-status-icon').className = 'w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0';
+            document.getElementById('sign-status-icon').innerHTML = '<svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>';
+            document.getElementById('sign-status-text').textContent = 'Signé';
+            document.getElementById('sign-status-text').className = 'text-sm font-semibold text-green-700';
+            document.getElementById('sign-status-date').textContent = b.date_signature ? formatDateTime(b.date_signature) : 'Signé';
+        } else {
+            document.getElementById('btn-sign').classList.remove('hidden');
+        }
+
+        // Student info sidebar
+        document.getElementById('info-name').textContent = b.eleve_nom || '-';
+        document.getElementById('info-matricule').textContent = b.eleve_matricule || '-';
+        document.getElementById('info-dob').textContent = b.eleve_date_naissance ? formatDate(b.eleve_date_naissance) : '-';
+        document.getElementById('info-sex').textContent = b.eleve_sexe === 'M' ? 'Masculin' : b.eleve_sexe === 'F' ? 'Féminin' : '-';
+        document.getElementById('info-class').textContent = b.classe_nom || '-';
+
+        // Load school info
+        try {
+            const etab = await getAPI('/bulletins/etablissement/current/');
+            document.getElementById('school-name').textContent = etab.nom || 'Mon Établissement';
+            document.getElementById('school-slogan').textContent = etab.slogan || '';
+            if (etab.logo_url) {
+                document.getElementById('header-logo').innerHTML = `<img src="${etab.logo_url}" class="w-full h-full object-contain" alt="Logo">`;
+            }
+            if (etab.directeur_nom) document.getElementById('sig-directeur').textContent = etab.directeur_nom;
+            if (etab.censeur_nom) document.getElementById('sig-censeur').textContent = etab.censeur_nom;
+            if (b.classe_prof_principal) document.getElementById('sig-prof').textContent = b.classe_prof_principal;
+        } catch {}
+
+        // Process details from BulletinDetailFullSerializer
+        const detailsList = b.details || [];
+        if (detailsList.length > 0) {
+            let totalCoeff = 0, totalNC = 0, totalMoy = 0, countMoy = 0;
+            let maxNote = 0, minNote = 20, above10 = 0, below10 = 0;
+
+            const rows = detailsList.map((d, i) => {
+                const note = parseFloat(d.note || 0);
+                const coeff = parseFloat(d.coefficient || d.matiere_coefficient || 1);
+                const nc = note * coeff;
+
+                totalCoeff += coeff;
+                totalNC += nc;
+                const moyCl = parseFloat(d.moyenne_classe || 0);
+                if (moyCl > 0) { totalMoy += moyCl; countMoy++; }
+                if (note > maxNote) maxNote = note;
+                if (note < minNote) minNote = note;
+                if (note >= 10) above10++; else below10++;
+
+                const noteColor = note >= 14 ? '#047857' : note >= 10 ? '#2563eb' : '#dc2626';
+                const noteBg = note >= 14 ? '#d1fae5' : note >= 10 ? '#dbeafe' : '#fee2e2';
+
+                return `<tr class="hover:bg-gray-50/50">
+                    <td class="px-3 py-2.5 text-center text-xs text-gray-400 font-medium">${i + 1}</td>
+                    <td class="px-3 py-2.5 text-sm font-medium text-gray-800">${escapeHtml(d.matiere_nom || '-')}</td>
+                    <td class="px-3 py-2.5 text-xs text-gray-500">${escapeHtml(d.enseignant_nom || '-')}</td>
+                    <td class="px-3 py-2.5 text-center"><span class="inline-block px-2 py-0.5 rounded text-sm font-bold" style="background:${noteBg};color:${noteColor};">${note || '-'}</span></td>
+                    <td class="px-3 py-2.5 text-center text-sm text-gray-600">${d.moyenne_classe || '-'}</td>
+                    <td class="px-3 py-2.5 text-center text-sm text-gray-500">${d.moyenne_min || '-'}</td>
+                    <td class="px-3 py-2.5 text-center text-sm text-gray-500">${d.moyenne_max || '-'}</td>
+                    <td class="px-3 py-2.5 text-center text-sm font-medium text-gray-700">${coeff}</td>
+                    <td class="px-3 py-2.5 text-center text-sm font-semibold text-gray-800">${nc.toFixed(2)}</td>
+                    <td class="px-3 py-2.5 text-xs text-gray-500">${escapeHtml(d.appreciation || '')}</td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('details-tbody').innerHTML = rows;
+            document.getElementById('total-coeff').textContent = totalCoeff;
+            document.getElementById('total-nc').textContent = totalNC.toFixed(2);
+            document.getElementById('total-moy').textContent = countMoy > 0 ? (totalMoy / countMoy).toFixed(2) : '-';
+            document.getElementById('moyenne-ponderee').textContent = totalCoeff > 0 ? (totalNC / totalCoeff).toFixed(2) : '-';
+
+            // Sidebar stats
+            document.getElementById('stat-max-note').textContent = maxNote.toFixed(1);
+            document.getElementById('stat-min-note').textContent = minNote.toFixed(1);
+            document.getElementById('stat-avg-class').textContent = countMoy > 0 ? (totalMoy / countMoy).toFixed(2) : '-';
+            document.getElementById('stat-total-coeff').textContent = totalCoeff;
+            document.getElementById('stat-above-10').textContent = above10 + '/' + detailsList.length;
+            document.getElementById('stat-below-10').textContent = below10 + '/' + detailsList.length;
+            document.getElementById('bar-max').style.width = (maxNote / 20 * 100) + '%';
+            document.getElementById('bar-min').style.width = (minNote / 20 * 100) + '%';
+            document.getElementById('bar-avg').style.width = (countMoy > 0 ? (totalMoy / countMoy) / 20 * 100 : 0) + '%';
+        } else {
+            document.getElementById('details-tbody').innerHTML = '<tr><td colspan="11" class="px-4 py-8 text-center text-sm text-gray-400">Aucun détail de notes disponible</td></tr>';
+        }
+
+    } catch (e) {
+        document.getElementById('loading').innerHTML = '<div class="text-center"><p class="text-red-500 font-medium mb-2">Bulletin introuvable</p><p class="text-gray-400 text-sm">Vérifiez l\'URL ou contactez l\'administrateur</p></div>';
+    }
+});
+
+function applyTemplateColors(templateData) {
+    if (!templateData) return;
+    const headerBg = templateData.entete_bg_color || '#1e40af';
+    const headerText = templateData.entete_text_color || '#ffffff';
+    const accent = templateData.accent_color || '#3b82f6';
+
+    const strip = document.getElementById('header-strip');
+    if (strip) { strip.style.background = headerBg; strip.style.color = headerText; }
+    const moyEl = document.getElementById('display-moyenne');
+    if (moyEl) moyEl.style.color = accent;
+}
+
+async function signBulletin() {
+    if (!confirm('Voulez-vous signer ce bulletin ?')) return;
+    try {
+        await postAPI(`/bulletins/bulletins/${bulletinId}/sign/`, {});
+        showToast('Bulletin signé avec succès', 'success');
+        document.getElementById('btn-sign').classList.add('hidden');
+        document.getElementById('sign-status-icon').className = 'w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0';
+        document.getElementById('sign-status-icon').innerHTML = '<svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>';
+        document.getElementById('sign-status-text').textContent = 'Signé';
+        document.getElementById('sign-status-text').className = 'text-sm font-semibold text-green-700';
+        document.getElementById('sign-status-date').textContent = new Date().toLocaleString('fr-FR');
+    } catch (err) {
+        showToast('Erreur: ' + err.message, 'error');
+    }
+}
+</script>
+{% endblock %}

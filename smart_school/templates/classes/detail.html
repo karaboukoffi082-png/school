@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+
+{% block title %}Détail Classe - Smart School ERP{% endblock %}
+{% block page_title %}Détail de la Classe{% endblock %}
+{% block breadcrumb %}<li>/ <a href="/classes/" class="hover:text-primary-600">Classes</a> / <span class="text-gray-700" id="class-breadcrumb">Chargement...</span></li>{% endblock %}
+
+{% block content %}
+<a href="/classes/" class="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary-600 mb-4 transition-colors">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    Retour à la liste
+</a>
+
+<div id="class-loading" class="text-center py-12"><div class="spinner mx-auto"></div><p class="text-sm text-gray-400 mt-3">Chargement...</p></div>
+
+<div id="class-content" class="hidden">
+    <!-- Header Card -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h2 class="text-xl font-bold text-gray-800" id="class-name">-</h2>
+                <p class="text-sm text-gray-500" id="class-info">-</p>
+            </div>
+            <div class="flex gap-2">
+                <a id="class-edit-btn" href="#" class="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    Modifier
+                </a>
+                <button id="class-delete-btn" onclick="deleteClass()" class="inline-flex items-center gap-1.5 px-4 py-2 border border-red-300 text-red-600 rounded-lg text-sm font-medium hover:bg-red-50 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Supprimer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 text-center">
+            <p class="text-2xl font-bold text-primary-700" id="stat-effectif">--</p>
+            <p class="text-xs text-gray-500">Élèves inscrits</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 text-center">
+            <p class="text-2xl font-bold text-green-700" id="stat-capacity">--</p>
+            <p class="text-xs text-gray-500">Capacité</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 text-center">
+            <p class="text-2xl font-bold text-purple-700" id="stat-prof">--</p>
+            <p class="text-xs text-gray-500">Prof. principal</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 text-center">
+            <p class="text-2xl font-bold text-orange-700" id="stat-salle">--</p>
+            <p class="text-xs text-gray-500">Salle</p>
+        </div>
+    </div>
+
+    <!-- Students list -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-800">Liste des élèves inscrits</h3>
+            <div class="relative">
+                <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input type="text" id="student-search" placeholder="Rechercher..." class="pl-9 pr-4 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none w-48" onkeyup="debounceStudentSearch()">
+            </div>
+        </div>
+        <div id="students-loading" class="p-12 text-center"><div class="spinner mx-auto"></div></div>
+        <div id="students-container" class="hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50"><tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">#</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Élève</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Matricule</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Inscrit le</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Statut</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Actions</th>
+                    </tr></thead>
+                    <tbody id="students-tbody" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </div>
+        <div id="students-empty" class="hidden p-8 text-center">
+            <p class="text-sm text-gray-400">Aucun élève inscrit dans cette classe</p>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="delete-modal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-black/50" onclick="closeDeleteModal()"></div>
+    <div class="fixed inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 relative z-10">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-base font-semibold text-gray-800">Confirmer la suppression</h3>
+                    <p class="text-sm text-gray-500">Cette action est irréversible</p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-600 mb-6" id="delete-modal-message"></p>
+            <div class="flex items-center justify-end gap-3">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">Annuler</button>
+                <button id="delete-confirm-btn" onclick="confirmDelete()" class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors">Supprimer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const classId = {{ class_id|default:"null" }};
+let studentSearchTimeout;
+
+function debounceStudentSearch() {
+    clearTimeout(studentSearchTimeout);
+    studentSearchTimeout = setTimeout(() => loadClassStudents(1), 300);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    if (!classId) {
+        document.getElementById('class-loading').innerHTML = '<p class="text-red-500">Identifiant invalide</p>';
+        return;
+    }
+
+    try {
+        const c = await getAPI(`/classes/classes/${classId}/`);
+        document.getElementById('class-loading').classList.add('hidden');
+        document.getElementById('class-content').classList.remove('hidden');
+
+        const displayName = `${c.nom || ''} (${c.niveau_nom || ''}${c.serie_nom ? ' ' + c.serie_nom : ''})`;
+        document.getElementById('class-breadcrumb').textContent = c.nom || '-';
+        document.getElementById('class-name').textContent = displayName;
+        document.getElementById('class-info').textContent = `Année scolaire: ${c.annee_scolaire || '-'}`;
+        document.getElementById('class-edit-btn').href = `/classes/${classId}/edit/`;
+        document.getElementById('delete-modal-message').textContent = `Êtes-vous sûr de vouloir supprimer la classe "${c.nom}" ? Toutes les inscriptions seront supprimées.`;
+
+        const effectif = c.effectif_actuel || c.effectif || 0;
+        const capacite = c.capacite || '-';
+        const profName = c.professeur_principal_name || '-';
+        const salle = c.salle || '-';
+
+        document.getElementById('stat-effectif').textContent = effectif;
+        document.getElementById('stat-capacity').textContent = capacite;
+        document.getElementById('stat-prof').textContent = profName;
+        document.getElementById('stat-salle').textContent = salle;
+
+        // Color effectif based on capacity
+        if (capacite !== '-' && effectif >= capacite) {
+            document.getElementById('stat-effectif').classList.remove('text-primary-700');
+            document.getElementById('stat-effectif').classList.add('text-red-600');
+        }
+
+        loadClassStudents(1);
+    } catch {
+        document.getElementById('class-loading').innerHTML = '<p class="text-red-500">Classe introuvable</p>';
+    }
+});
+
+async function loadClassStudents(page = 1) {
+    const search = document.getElementById('student-search')?.value?.trim() || '';
+    let params = `classe=${classId}&page=${page}&page_size=50`;
+    if (search) params += `&search=${encodeURIComponent(search)}`;
+
+    document.getElementById('students-loading').classList.remove('hidden');
+    document.getElementById('students-container').classList.add('hidden');
+    document.getElementById('students-empty').classList.add('hidden');
+
+    try {
+        const data = await getAPI('/classes/inscriptions/', params);
+        document.getElementById('students-loading').classList.add('hidden');
+        document.getElementById('students-container').classList.remove('hidden');
+
+        const tbody = document.getElementById('students-tbody');
+        if (data.results && data.results.length > 0) {
+            tbody.innerHTML = data.results.map((ins, i) => {
+                const name = ins.eleve_nom || ins.eleve || '-';
+                const initials = getInitials(name);
+                const eid = ins.eleve_id || (typeof ins.eleve === 'number' ? ins.eleve : '');
+                return `<tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-4 py-3 text-sm text-gray-500">${(page-1)*50 + i + 1}</td>
+                    <td class="px-4 py-3">
+                        ${eid ? `<a href="/students/${eid}/" class="flex items-center gap-3 hover:text-primary-600 transition-colors">
+                            <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700">${initials}</div>
+                            <span class="text-sm font-medium text-gray-800">${escapeHtml(name)}</span>
+                        </a>` : `<div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-700">${initials}</div>
+                            <span class="text-sm font-medium text-gray-800">${escapeHtml(name)}</span>
+                        </div>`}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-600 font-mono">${escapeHtml(ins.eleve_matricule || '-')}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500">${formatDate(ins.date_inscription)}</td>
+                    <td class="px-4 py-3">${getStatusBadge(ins.statut || 'actif')}</td>
+                    <td class="px-4 py-3 text-right">
+                        ${eid ? `<a href="/students/${eid}/" class="p-1.5 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50" title="Voir"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg></a>` : ''}
+                    </td>
+                </tr>`;
+            }).join('');
+        } else {
+            document.getElementById('students-container').classList.add('hidden');
+            document.getElementById('students-empty').classList.remove('hidden');
+        }
+    } catch {
+        document.getElementById('students-loading').classList.add('hidden');
+    }
+}
+
+// ── Delete Modal ──────────────────────────────────────────────────────
+function deleteClass() {
+    document.getElementById('delete-modal').classList.remove('hidden');
+    document.getElementById('delete-confirm-btn').disabled = false;
+    document.getElementById('delete-confirm-btn').innerHTML = 'Supprimer';
+}
+
+function closeDeleteModal() {
+    document.getElementById('delete-modal').classList.add('hidden');
+}
+
+async function confirmDelete() {
+    const btn = document.getElementById('delete-confirm-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px;border-top-color:white;display:inline-block"></div> Suppression...';
+
+    try {
+        await deleteAPI(`/classes/classes/${classId}/`);
+        closeDeleteModal();
+        showToast('Classe supprimée avec succès', 'success');
+        setTimeout(() => { window.location.href = '/classes/'; }, 500);
+    } catch (e) {
+        showToast('Erreur lors de la suppression: ' + (e.message || 'Vérifiez les dépendances'), 'error');
+        btn.disabled = false;
+        btn.innerHTML = 'Supprimer';
+    }
+}
+</script>
+{% endblock %}
