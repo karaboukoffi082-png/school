@@ -1,187 +1,175 @@
-"""Views for the finance app."""
+"""Views for the finance app - accounting and payments."""
 
-import django_filters
 from rest_framework import viewsets, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Q
+import django_filters
+from django.http import HttpResponse
+from datetime import datetime
 
-from .models import TypeFrais, Frais, Paiement, RappelPaiement
-from .serializers import (
-    TypeFraisSerializer,
-    FraisSerializer,
-    FraisCreateSerializer,
-    PaiementSerializer,
-    PaiementCreateSerializer,
-    RappelPaiementSerializer,
-    RappelPaiementCreateSerializer,
-)
+from .models import Paiement, Frais, TypeFrais
 from accounts.permissions import IsRole
 
 
-class TypeFraisViewSet(viewsets.ReadOnlyModelViewSet):
-    """ViewSet for viewing fee types."""
-
-    queryset = TypeFrais.objects.all()
-    serializer_class = TypeFraisSerializer
-    search_fields = ['nom']
-    ordering_fields = ['nom']
-
-
-class FraisFilter(django_filters.FilterSet):
-    """Filter for FraisViewSet."""
-
-    montant_min = django_filters.NumberFilter(field_name='montant', lookup_expr='gte')
-    montant_max = django_filters.NumberFilter(field_name='montant', lookup_expr='lte')
-
-    class Meta:
-        model = Frais
-        fields = {
-            'type': ['exact'],
-            'annee_scolaire': ['exact', 'icontains'],
-            'montant': ['exact', 'gte', 'lte'],
-        }
-
-
-class FraisViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing school fees."""
-
-    queryset = Frais.objects.select_related('type').all()
-
-    def get_serializer_class(self):
-        if self.action in ['create', 'update', 'partial_update']:
-            return FraisCreateSerializer
-        return FraisSerializer
-
-    filterset_class = FraisFilter
-    search_fields = ['description', 'type__nom']
-    ordering_fields = ['type', 'montant', 'annee_scolaire', 'created_at']
-
-    def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            return [
-                IsAuthenticated(),
-                IsRole(allowed_roles=['super_admin', 'directeur', 'comptable']),
-            ]
-        return [IsAuthenticated()]
-
-
 class PaiementFilter(django_filters.FilterSet):
-    """Filter for PaiementViewSet."""
+    """Filter for Paiement."""
 
-    date_after = django_filters.DateFilter(field_name='date_paiement', lookup_expr='gte')
-    date_before = django_filters.DateFilter(field_name='date_paiement', lookup_expr='lte')
-    montant_min = django_filters.NumberFilter(field_name='montant_paye', lookup_expr='gte')
-    montant_max = django_filters.NumberFilter(field_name='montant_paye', lookup_expr='lte')
+    date_paiement_after = django_filters.DateFilter(
+        field_name='date_paiement',
+        lookup_expr='gte'
+    )
+    date_paiement_before = django_filters.DateFilter(
+        field_name='date_paiement',
+        lookup_expr='lte'
+    )
 
     class Meta:
         model = Paiement
         fields = {
             'eleve': ['exact'],
-            'frais': ['exact'],
-            'mode': ['exact'],
+            'frais__type': ['exact'],
             'statut': ['exact'],
-            'caissier': ['exact'],
-            'date_paiement': ['exact', 'gte', 'lte', 'range'],
-            'montant_paye': ['exact', 'gte', 'lte'],
+            'mode': ['exact'],
         }
 
 
 class PaiementViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing payments."""
+    """ViewSet for managing payments (accountant only)."""
 
-    queryset = Paiement.objects.select_related('eleve', 'frais', 'frais__type', 'caissier').all()
-
-    def get_serializer_class(self):
-        if self.action in ['create', 'update', 'partial_update']:
-            return PaiementCreateSerializer
-        return PaiementSerializer
-
+    queryset = Paiement.objects.select_related('eleve', 'frais')
     filterset_class = PaiementFilter
-    search_fields = [
-        'eleve__first_name', 'eleve__last_name', 'eleve__matricule',
-        'recu_numero', 'reference',
-    ]
-    ordering_fields = [
-        'date_paiement', 'montant_paye', 'statut', 'recu_numero',
-    ]
+    search_fields = ['eleve__first_name', 'eleve__last_name', 'reference']
+    ordering_fields = ['-date_paiement', 'statut']
 
     def get_permissions(self):
+        """Only comptable and super_admin can manage payments."""
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [
                 IsAuthenticated(),
-                IsRole(allowed_roles=['super_admin', 'directeur', 'comptable']),
+                IsRole(allowed_roles=['comptable', 'super_admin'])
+            ]
+        elif self.action in ['list', 'retrieve']:
+            return [
+                IsAuthenticated(),
+                IsRole(allowed_roles=['comptable', 'super_admin', 'directeur'])
             ]
         return [IsAuthenticated()]
 
-    @action(detail=False, methods=['get'], url_path='stats')
-    def payment_stats(self, request):
-        """Get payment statistics."""
-        from django.db.models import Q
+    @action(detail=False, methods=['get'])
+    def rapport_pdf(self, request):
+        """Export payments report as PDF (comptable only)."""
+        if request.user.role not in ['comptable', 'super_admin']:
+            return Response(
+                {'error': 'Accès refusé'},
+                status=status.HTTP_403_FORBIDDEN
+            )
 
-        stats = Paiement.objects.aggregate(
-            total_paye=Sum('montant_paye'),
-            total_paiements=Count('id'),
-            paiement_complet=Count('id', filter=Q(statut='complet')),
-            paiement_partiel=Count('id', filter=Q(statut='partiel')),
-            paiement_impaye=Count('id', filter=Q(statut='impaye')),
+        # Filtrer les paiements
+        paiements = self.get_queryset()
+        
+        # Appliquer les filtres si présents
+        if request.query_params.get('statut'):
+            paiements = paiements.filter(statut=request.query_params.get('statut'))
+        if request.query_params.get('date_after'):
+            paiements = paiements.filter(
+                date_paiement__gte=request.query_params.get('date_after')
+            )
+
+        # Générer PDF
+        from reportlab.lib.pagesizes import letter, A4
+        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.lib import colors
+        from io import BytesIO
+
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=A4)
+        elements = []
+        styles = getSampleStyleSheet()
+
+        # Titre
+        title = Paragraph(
+            "<b>RAPPORT DE PAIEMENTS</b>",
+            styles['Heading1']
         )
-        return Response(stats)
+        elements.append(title)
+        elements.append(Spacer(1, 12))
 
-    @action(detail=True, methods=['post'], url_path='mark-complete')
-    def mark_complete(self, request, pk=None):
-        """Mark a payment as complete."""
-        paiement = self.get_object()
-        paiement.statut = 'complet'
-        paiement.save()
-        return Response({
-            'message': 'Paiement marqué comme complet.',
-            'paiement': PaiementSerializer(paiement).data,
-        })
+        # Statistiques
+        stats_text = Paragraph(
+            f"""<b>Statistiques:</b><br/>
+            Total encaissé: {paiements.aggregate(Sum('montant_paye'))['montant_paye__sum'] or 0} FCFA<br/>
+            Paiements complets: {paiements.filter(statut='complet').count()}<br/>
+            Paiements partiels: {paiements.filter(statut='partiel').count()}<br/>
+            Paiements impayés: {paiements.filter(statut='impaye').count()}
+            """,
+            styles['Normal']
+        )
+        elements.append(stats_text)
+        elements.append(Spacer(1, 12))
 
+        # Tableau des paiements
+        data = [['Élève', 'Frais', 'Montant', 'Statut', 'Date']]
+        for p in paiements[:50]:  # Limiter à 50 lignes
+            data.append([
+                p.eleve.get_full_name(),
+                str(p.frais.type),
+                f"{p.montant_paye} FCFA",
+                p.get_statut_display(),
+                str(p.date_paiement)
+            ])
 
-class RappelPaiementFilter(django_filters.FilterSet):
-    """Filter for RappelPaiementViewSet."""
+        table = Table(data)
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 10),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ]))
+        elements.append(table)
 
-    date_after = django_filters.DateTimeFilter(
-        field_name='date_rappel', lookup_expr='gte',
-    )
-    date_before = django_filters.DateTimeFilter(
-        field_name='date_rappel', lookup_expr='lte',
-    )
+        doc.build(elements)
+        buffer.seek(0)
 
-    class Meta:
-        model = RappelPaiement
-        fields = {
-            'eleve': ['exact'],
-            'frais': ['exact'],
-            'canal': ['exact'],
-            'envoye': ['exact'],
+        response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="rapport_paiements_{datetime.now().strftime("%Y%m%d")}.pdf"'
+        return response
+
+    @action(detail=False, methods=['get'])
+    def statistiques(self, request):
+        """Get payment statistics (comptable only)."""
+        if request.user.role not in ['comptable', 'super_admin', 'directeur']:
+            return Response(
+                {'error': 'Accès refusé'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        stats = {
+            'total_encaisse': Paiement.objects.aggregate(
+                total=Sum('montant_paye')
+            )['total'] or 0,
+            'paiements_complets': Paiement.objects.filter(
+                statut='complet'
+            ).count(),
+            'paiements_partiels': Paiement.objects.filter(
+                statut='partiel'
+            ).count(),
+            'paiements_impayes': Paiement.objects.filter(
+                statut='impaye'
+            ).count(),
+            'par_type_frais': list(
+                Frais.objects.values('type__nom').annotate(
+                    montant_collecte=Sum(
+                        'paiements__montant_paye',
+                        filter=Q(paiements__statut__in=['complet', 'partiel'])
+                    )
+                )
+            ),
         }
-
-
-class RappelPaiementViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing payment reminders."""
-
-    queryset = RappelPaiement.objects.select_related('eleve', 'frais', 'frais__type').all()
-
-    def get_serializer_class(self):
-        if self.action in ['create', 'update', 'partial_update']:
-            return RappelPaiementCreateSerializer
-        return RappelPaiementSerializer
-
-    filterset_class = RappelPaiementFilter
-    search_fields = [
-        'eleve__first_name', 'eleve__last_name', 'eleve__matricule',
-        'message',
-    ]
-    ordering_fields = ['date_rappel', 'envoye']
-
-    def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            return [
-                IsAuthenticated(),
-                IsRole(allowed_roles=['super_admin', 'directeur', 'comptable']),
-            ]
-        return [IsAuthenticated()]
+        return Response(stats)
